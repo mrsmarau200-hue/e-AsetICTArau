@@ -1,6 +1,6 @@
 "use strict";
 /* ====== TETAPAN: tampal URL Web App Apps Script (/exec) di sini ====== */
-var API_URL = "PASTE_URL_WEB_APP_DI_SINI";
+var API_URL = "https://script.google.com/macros/s/AKfycbzR2bnyU668_x38YgQPNYDfe5Hx94XkwYRvp-iiGnWg-AfTuHvy2f_IKpoGLgSj9Q1NNA/exec";
 var SALT = "mrsm-arau-aset";
 
 var $ = function (id) { return document.getElementById(id); };
