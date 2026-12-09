@@ -21,7 +21,7 @@ var COLS = {
   PENGGUNA: ['ID','NAMA','PERANAN','SALT','HASH','AKTIF','MUST_CHANGE'],
   LOG: ['MASA','PENGGUNA','TINDAKAN','ID','BUTIRAN'],
   VLAN: ['VLAN_ID','NAMA','SUBNET','JULAT_IP','MASK','GATEWAY','CATATAN'],
-  KATALALUAN: ['ID','ITEM','KATEGORI','IP_URL','DATA','DATA_BARU','DIKEMASKINI','OLEH']
+  KATALALUAN: ['ID','ITEM','KATEGORI','IP_URL','USERNAME','PASSWORD','CATATAN','DIKEMASKINI','OLEH']
 };
 COLS.PELUPUSAN = COLS.ASET.concat(['TARIKH_LUPUS','SEBAB_LUPUS','NO_RUJUKAN_LUPUS','DILUPUS_OLEH']);
 var DATE_COLS = {TARIKH_BELI:1,TAMAT_JAMINAN:1,TARIKH_KEMASKINI:1,TARIKH:1,TARIKH_LUPUS:1};
@@ -149,11 +149,8 @@ function route_(q) {
     case 'saveJadual': return locked_(function () { return saveJadual_(u, q); });
     case 'saveUser': return admin_(u) || locked_(function () { return saveUser_(u, q); });
     case 'vault': return admin_(u) || vault_(u);
-    case 'vaultInit': return admin_(u) || locked_(function () { return vaultInit_(u, q); });
     case 'vaultSave': return admin_(u) || locked_(function () { return vaultSave_(u, q); });
     case 'vaultDel': return admin_(u) || locked_(function () { return vaultDel_(u, q); });
-    case 'vaultStage': return admin_(u) || locked_(function () { return vaultStage_(u, q); });
-    case 'vaultCommit': return admin_(u) || locked_(function () { return vaultCommit_(u, q); });
     case 'logout': CacheService.getScriptCache().remove('t_' + q.token); return {ok:true};
   }
   return {ok:false, error:'bad'};
@@ -422,69 +419,30 @@ function log_(who, act, id, det) {
 }
 
 
-/* ---------- peti kata laluan ----------
- * Semua username/kata laluan/catatan dienkrip DALAM PELAYAR (AES-GCM, kunci PBKDF2 dari kata laluan induk).
- * Pelayan hanya simpan teks enkripsi (lajur DATA). Kata laluan induk tidak pernah dihantar ke pelayan.
+/* ---------- kata laluan peranti & sistem ----------
+ * Disimpan dalam tab KATALALUAN (Sheet peribadi). Hanya pengguna berperanan pentadbir boleh baca/ubah melalui API.
  */
 function vaultSheet_() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName('KATALALUAN');
   if (!sh) { sh = ss.insertSheet('KATALALUAN'); sh.getRange(1, 1, 1, COLS.KATALALUAN.length).setValues([COLS.KATALALUAN]).setFontWeight('bold'); sh.setFrozenRows(1); }
   return sh;
 }
-function b64ok_(s) { return typeof s === 'string' && s.length < 20000 && /^[A-Za-z0-9+\/=]+$/.test(s); }
-function vault_(u) {
-  var p = PropertiesService.getScriptProperties();
-  var rows = read_(vaultSheet_()).filter(function (r) { return r.ID; }).map(function (r) {
-    return {ID:r.ID, ITEM:r.ITEM, KATEGORI:r.KATEGORI, IP_URL:r.IP_URL, DATA:r.DATA, DIKEMASKINI:r.DIKEMASKINI, OLEH:r.OLEH};
-  });
-  return {ok:true, salt:p.getProperty('vSalt') || '', check:p.getProperty('vCheck') || '', rows:rows};
-}
-function vaultInit_(u, q) {
-  var p = PropertiesService.getScriptProperties();
-  if (p.getProperty('vSalt')) return {ok:false, error:'Kata laluan induk sudah ditetapkan'};
-  if (!b64ok_(q.salt) || !b64ok_(q.check)) return {ok:false, error:'bad'};
-  p.setProperty('vSalt', q.salt); p.setProperty('vCheck', q.check);
-  log_(u.id, 'tetapkan kata laluan induk', '', ''); return {ok:true};
-}
+function vRow_(r) { return {ID:r.ID, ITEM:String(r.ITEM), KATEGORI:String(r.KATEGORI || ''), IP_URL:String(r.IP_URL || ''), USERNAME:String(r.USERNAME || ''), PASSWORD:String(r.PASSWORD || ''), CATATAN:String(r.CATATAN || ''), DIKEMASKINI:r.DIKEMASKINI, OLEH:r.OLEH}; }
+function vault_(u) { return {ok:true, rows:read_(vaultSheet_()).filter(function (r) { return r.ID; }).map(vRow_)}; }
+function vtxt_(v, n) { v = v == null ? '' : String(v); return (/^[=+\-@]/.test(v) ? "'" + v : v).slice(0, n); }
 function vaultSave_(u, q) {
-  var list = q.rows || [], sh = vaultSheet_(), out = [];
-  for (var i = 0; i < list.length && i < 20; i++) {
-    var d = list[i];
-    if (!b64ok_(d.DATA)) return {ok:false, error:'bad'};
-    var o = {ITEM:str_(d.ITEM).slice(0, 150), KATEGORI:str_(d.KATEGORI).slice(0, 60), IP_URL:str_(d.IP_URL).slice(0, 200), DATA:d.DATA, DIKEMASKINI:new Date(), OLEH:u.nama || u.id};
-    if (!o.ITEM) return {ok:false, error:'Nama item wajib diisi'};
-    var r = d.ID ? findRow_(sh, 'ID', d.ID) : 0;
-    if (r) { o.ID = d.ID; out.push(setObj_(sh, r, o)); }
-    else { o.ID = 'K' + Utilities.getUuid().slice(0, 8).toUpperCase(); out.push(appendObj_(sh, o)); }
-    log_(u.id, r ? 'kemaskini kata laluan' : 'tambah kata laluan', o.ID, o.ITEM);
-  }
-  out.forEach(function (o) { delete o.DATA_BARU; });
-  return {ok:true, rows:out};
+  var d = q.data || {}, sh = vaultSheet_();
+  var o = {ITEM:vtxt_(d.ITEM, 150).trim(), KATEGORI:vtxt_(d.KATEGORI, 60).trim(), IP_URL:vtxt_(d.IP_URL, 200).trim(), USERNAME:vtxt_(d.USERNAME, 200),
+           PASSWORD:vtxt_(d.PASSWORD, 300), CATATAN:vtxt_(d.CATATAN, 1000), DIKEMASKINI:new Date(), OLEH:u.nama || u.id};
+  if (!o.ITEM) return {ok:false, error:'Nama item wajib diisi'};
+  var r = d.ID ? findRow_(sh, 'ID', d.ID) : 0, row;
+  if (r) { o.ID = d.ID; row = setObj_(sh, r, o); }
+  else { o.ID = 'K' + Utilities.getUuid().slice(0, 8).toUpperCase(); row = appendObj_(sh, o); }
+  log_(u.id, r ? 'kemaskini kata laluan' : 'tambah kata laluan', o.ID, o.ITEM);
+  return {ok:true, row:vRow_(row)};
 }
 function vaultDel_(u, q) {
   var sh = vaultSheet_(), r = findRow_(sh, 'ID', q.id);
   if (!r) return {ok:false, error:'Tiada rekod'};
   sh.deleteRow(r); log_(u.id, 'padam kata laluan', q.id, ''); return {ok:true};
-}
-/* Tukar kata laluan induk: klien hantar data dienkrip semula (berperingkat) ke DATA_BARU, kemudian commit. */
-function vaultStage_(u, q) {
-  var sh = vaultSheet_(), list = q.rows || [];
-  for (var i = 0; i < list.length && i < 20; i++) {
-    if (!b64ok_(list[i].DATA)) return {ok:false, error:'bad'};
-    var r = findRow_(sh, 'ID', list[i].ID); if (r) setObj_(sh, r, {DATA_BARU:list[i].DATA});
-  }
-  return {ok:true};
-}
-function vaultCommit_(u, q) {
-  if (!b64ok_(q.salt) || !b64ok_(q.check)) return {ok:false, error:'bad'};
-  var sh = vaultSheet_(), lr = sh.getLastRow();
-  if (lr >= 2) {
-    var h = header_(sh), ci = h.indexOf('ID'), cd = h.indexOf('DATA'), cn = h.indexOf('DATA_BARU');
-    var v = sh.getRange(2, 1, lr - 1, h.length).getValues();
-    for (var i = 0; i < v.length; i++) if (v[i][ci] && !v[i][cn]) return {ok:false, error:'Data belum lengkap, cuba semula'};
-    var nd = v.map(function (r) { return [r[cn] || r[cd]]; }), blank = v.map(function () { return ['']; });
-    sh.getRange(2, cd + 1, v.length, 1).setValues(nd); sh.getRange(2, cn + 1, v.length, 1).setValues(blank);
-  }
-  var p = PropertiesService.getScriptProperties(); p.setProperty('vSalt', q.salt); p.setProperty('vCheck', q.check);
-  log_(u.id, 'tukar kata laluan induk', '', ''); return {ok:true};
 }
