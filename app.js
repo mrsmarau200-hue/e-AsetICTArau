@@ -324,7 +324,7 @@ $("iXls").onclick = function () { doXls("ipF"); };
 
 
 /* ---------- peti kata laluan (enkripsi dalam pelayar) ---------- */
-var KL = {key: null, salt: "", check: "", rows: [], dec: {}, loaded: false, t: null, edit: null, pending: []};
+var KL = {key: null, salt: "", check: "", rows: [], dec: {}, loaded: false, t: null, edit: null, pending: [], hint: ""};
 var KL_ITER = 310000, KL_CHECK = "e-aset-mrsm-arau-ok";
 function b64(u8) { var s = ""; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
 function unb64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
@@ -339,7 +339,7 @@ async function klEnc(key, obj) {
 async function klDec(key, s) { var u = unb64(s); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: u.slice(0, 12)}, key, u.slice(12)))); }
 function klTouch() { clearTimeout(KL.t); KL.t = setTimeout(function () { klLock(); toast("Peti kata laluan dikunci (tiada aktiviti 10 minit)."); }, 600000); }
 function klLock() { KL.key = null; KL.dec = {}; clearTimeout(KL.t); if (VIEW === "kl") rKl(); }
-async function klFetch() { var j = await call("vault"); KL.salt = j.salt; KL.check = j.check; KL.rows = j.rows || []; KL.pending = j.pending || []; KL.loaded = true; }
+async function klFetch() { var j = await call("vault"); KL.salt = j.salt; KL.check = j.check; KL.rows = j.rows || []; KL.pending = j.pending || []; KL.hint = j.hint || ""; KL.loaded = true; }
 async function rKl() {
   if (!USER || USER.peranan !== "pentadbir") return;
   if (!KL.loaded) { $("klMsg").textContent = "Memuatkan..."; try { await klFetch(); $("klMsg").textContent = ""; } catch (e) { $("klMsg").textContent = e.message; return; } }
@@ -348,7 +348,8 @@ async function rKl() {
   if (!KL.key) {
     $("klLockT").textContent = first ? "Tetapkan kata laluan induk" : "Buka peti kata laluan";
     $("klLockP").innerHTML = first ? "Kata laluan induk ini digunakan untuk mengenkrip semua kata laluan dalam pelayar. Ia <b>tidak disimpan di mana-mana</b>. Ia berbeza dengan kata laluan log masuk admin: kata laluan admin boleh di-reset, tetapi jika kata laluan induk terlupa, semua rekod dalam peti ini <b>tidak boleh dipulihkan</b>. Gunakan sekurang-kurangnya 10 aksara." : "Masukkan kata laluan induk. Semua kata laluan dienkrip dalam pelayar ini. Google Sheet hanya simpan teks yang telah dienkrip.";
-    $("klM2w").classList.toggle("hide", !first); $("klOpen").textContent = first ? "Tetapkan & buka" : "Buka";
+    $("klM2w").classList.toggle("hide", !first); $("klHw").classList.toggle("hide", !first);
+    $("klHint").classList.toggle("hide", first || !KL.hint); $("klHint").textContent = "Petunjuk: " + KL.hint; $("klOpen").textContent = first ? "Tetapkan & buka" : "Buka";
     return;
   }
   klTouch();
@@ -376,8 +377,9 @@ $("klOpen").onclick = async function () {
     if (!KL.salt) {
       if (p1.length < 10) throw new Error("Kata laluan induk sekurang-kurangnya 10 aksara.");
       if (p1 !== $("klM2").value) throw new Error("Kata laluan induk tidak sama.");
+      var hint = $("klH").value.trim(); hintOk(hint, p1);
       var salt = b64(crypto.getRandomValues(new Uint8Array(16))), key = await klKey(p1, salt), check = await klEnc(key, KL_CHECK);
-      await call("vaultInit", {salt: salt, check: check}); KL.salt = salt; KL.check = check; KL.key = key;
+      await call("vaultInit", {salt: salt, check: check, hint: hint}); KL.hint = hint; KL.salt = salt; KL.check = check; KL.key = key;
     } else {
       m.textContent = "Membuka...";
       var k2 = await klKey(p1, KL.salt);
@@ -398,6 +400,12 @@ $("klOpen").onclick = async function () {
 $("klM1").onkeydown = function (e) { if (e.key === "Enter") $("klOpen").click(); };
 async function klDecAll() { KL.dec = {}; for (var i = 0; i < KL.rows.length; i++) { var r = KL.rows[i]; try { KL.dec[r.ID] = await klDec(KL.key, r.DATA); } catch (e) { KL.dec[r.ID] = {err: 1}; } } }
 $("klLockB").onclick = klLock;
+function hintOk(h, pw) { var a = h.toLowerCase().replace(/\s/g, ""), b = pw.toLowerCase(); if (h && (a.indexOf(b) >= 0 || (b.length >= 4 && a.indexOf(b.slice(0, Math.ceil(b.length * 0.6))) >= 0))) throw new Error("Petunjuk terlalu hampir dengan kata laluan induk. Tulis sesuatu yang cuma hang faham."); }
+$("klHintB").onclick = async function () {
+  var h = prompt("Petunjuk kata laluan induk (jangan tulis kata laluan itu sendiri):", KL.hint); if (h === null) return;
+  if (!KL.key) return; h = h.trim();
+  try { await call("vaultHint", {hint: h}); KL.hint = h; toast("Petunjuk disimpan."); } catch (e) { toast(e.message); }
+};
 ["klq", "klk"].forEach(function (id) { $(id)[id === "klq" ? "oninput" : "onchange"] = rKl; });
 function klPanel(id) { ["klF", "klI", "klR"].forEach(function (x) { $(x).classList.toggle("hide", x !== id); }); }
 function klOpenF(r) {
@@ -450,19 +458,20 @@ $("kImpGo").onclick = async function () {
   } catch (e) { m.textContent = e.message; }
   btn.disabled = false;
 };
-$("klRekey").onclick = function () { $("kR1").value = $("kR2").value = ""; $("kRMsg").textContent = ""; klPanel("klR"); };
+$("klRekey").onclick = function () { $("kR1").value = $("kR2").value = ""; $("kRH").value = KL.hint; $("kRMsg").textContent = ""; klPanel("klR"); };
 $("kRGo").onclick = async function () {
   var p1 = $("kR1").value, m = $("kRMsg"), btn = this;
   if (p1.length < 10) { m.textContent = "Sekurang-kurangnya 10 aksara."; return; }
   if (p1 !== $("kR2").value) { m.textContent = "Kata laluan induk tidak sama."; return; }
   if (KL.rows.some(function (r) { return (KL.dec[r.ID] || {}).err; })) { m.textContent = "Ada rekod yang gagal dinyahsulit. Betulkan dulu."; return; }
+  var nh = $("kRH").value.trim(); try { hintOk(nh, p1); } catch (e) { m.textContent = e.message; return; }
   btn.disabled = true;
   try {
     var salt = b64(crypto.getRandomValues(new Uint8Array(16))), key = await klKey(p1, salt), st = [];
     for (var i = 0; i < KL.rows.length; i++) st.push({ID: KL.rows[i].ID, DATA: await klEnc(key, KL.dec[KL.rows[i].ID])});
     for (var j = 0; j < st.length; j += 4) { m.textContent = "Mengenkrip semula " + Math.min(j + 4, st.length) + "/" + st.length + "..."; await call("vaultStage", {rows: st.slice(j, j + 4)}); }
     var check = await klEnc(key, KL_CHECK);
-    await call("vaultCommit", {salt: salt, check: check});
+    await call("vaultCommit", {salt: salt, check: check, hint: nh}); KL.hint = nh;
     KL.key = key; KL.salt = salt; KL.check = check; await klFetch(); await klDecAll(); klPanel(null); toast("Kata laluan induk ditukar."); rKl();
   } catch (e) { m.textContent = e.message; }
   btn.disabled = false;

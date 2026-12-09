@@ -153,6 +153,7 @@ function route_(q) {
     case 'vaultSave': return admin_(u) || locked_(function () { return vaultSave_(u, q); });
     case 'vaultDel': return admin_(u) || locked_(function () { return vaultDel_(u, q); });
     case 'vaultStage': return admin_(u) || locked_(function () { return vaultStage_(u, q); });
+    case 'vaultHint': return admin_(u) || (PropertiesService.getScriptProperties().setProperty('vHint', str_(q.hint).slice(0, 200)), {ok:true});
     case 'vaultClearImport': return admin_(u) || locked_(function () { return vaultClearImport_(u); });
     case 'vaultCommit': return admin_(u) || locked_(function () { return vaultCommit_(u, q); });
     case 'logout': CacheService.getScriptCache().remove('t_' + q.token); return {ok:true};
@@ -442,7 +443,7 @@ function vault_(u) {
   if (imp) pending = read_(imp).filter(function (r) { return r.ITEM; }).map(function (r) {
     return {ITEM:String(r.ITEM), KATEGORI:String(r.KATEGORI || ''), IP_URL:String(r.IP_URL || ''), u:String(r.USERNAME || ''), p:String(r.PASSWORD || ''), n:String(r.CATATAN || '')};
   });
-  return {ok:true, salt:p.getProperty('vSalt') || '', check:p.getProperty('vCheck') || '', rows:rows, pending:pending};
+  return {ok:true, salt:p.getProperty('vSalt') || '', check:p.getProperty('vCheck') || '', hint:p.getProperty('vHint') || '', rows:rows, pending:pending};
 }
 /* Tab KATALALUAN_IMPORT (teks biasa, sementara): dienkrip oleh klien semasa peti dibuka, kemudian tab dipadam. */
 function vaultClearImport_(u) {
@@ -454,7 +455,7 @@ function vaultInit_(u, q) {
   var p = PropertiesService.getScriptProperties();
   if (p.getProperty('vSalt')) return {ok:false, error:'Kata laluan induk sudah ditetapkan'};
   if (!b64ok_(q.salt) || !b64ok_(q.check)) return {ok:false, error:'bad'};
-  p.setProperty('vSalt', q.salt); p.setProperty('vCheck', q.check);
+  p.setProperty('vSalt', q.salt); p.setProperty('vCheck', q.check); p.setProperty('vHint', str_(q.hint).slice(0, 200));
   log_(u.id, 'tetapkan kata laluan induk', '', ''); return {ok:true};
 }
 function vaultSave_(u, q) {
@@ -497,5 +498,6 @@ function vaultCommit_(u, q) {
     sh.getRange(2, cd + 1, v.length, 1).setValues(nd); sh.getRange(2, cn + 1, v.length, 1).setValues(blank);
   }
   var p = PropertiesService.getScriptProperties(); p.setProperty('vSalt', q.salt); p.setProperty('vCheck', q.check);
+  if ('hint' in q) p.setProperty('vHint', str_(q.hint).slice(0, 200));
   log_(u.id, 'tukar kata laluan induk', '', ''); return {ok:true};
 }
