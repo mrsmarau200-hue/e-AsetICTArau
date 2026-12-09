@@ -13,17 +13,30 @@ var STAF_TAB = 'STAF';
 
 var COLS = {
   ASET: ['ID','NO_HARTA','NO_SIRI','JENIS','JENAMA_MODEL','MODEL_MONITOR','NO_SIRI_MONITOR','LOKASI','PENGGUNA','PEROLEHAN',
-         'RUJUKAN_PEROLEHAN','TARIKH_BELI','TAMAT_JAMINAN','HARGA','PEMBEKAL','STATUS','CATATAN','TARIKH_KEMASKINI','DIKEMASKINI_OLEH','NO_GAJI'],
+         'RUJUKAN_PEROLEHAN','TARIKH_BELI','TAMAT_JAMINAN','HARGA','PEMBEKAL','STATUS','CATATAN','TARIKH_KEMASKINI','DIKEMASKINI_OLEH','NO_GAJI',
+         'HOSTNAME','ALAMAT_IP','MAC','KATEGORI'],
   SENGGARAAN: ['ID','ID_ASET','NO_SIRI','JENIS_ASET','LOKASI','TARIKH','JENIS_KERJA','TAHUN','KITARAN','SEMAKAN','KEPUTUSAN',
          'TINDAKAN','KOS','JURUTEKNIK','CATATAN','DIREKOD_OLEH','DIREKOD_PADA'],
   JADUAL_PM: ['TAHUN','KITARAN','BULAN','LOKASI','CATATAN'],
   PENGGUNA: ['ID','NAMA','PERANAN','SALT','HASH','AKTIF','MUST_CHANGE'],
-  LOG: ['MASA','PENGGUNA','TINDAKAN','ID','BUTIRAN']
+  LOG: ['MASA','PENGGUNA','TINDAKAN','ID','BUTIRAN'],
+  VLAN: ['VLAN_ID','NAMA','SUBNET','JULAT_IP','MASK','GATEWAY','CATATAN']
 };
 COLS.PELUPUSAN = COLS.ASET.concat(['TARIKH_LUPUS','SEBAB_LUPUS','NO_RUJUKAN_LUPUS','DILUPUS_OLEH']);
 var DATE_COLS = {TARIKH_BELI:1,TAMAT_JAMINAN:1,TARIKH_KEMASKINI:1,TARIKH:1,TARIKH_LUPUS:1};
 var ASET_EDIT = ['NO_HARTA','NO_SIRI','JENIS','JENAMA_MODEL','MODEL_MONITOR','NO_SIRI_MONITOR','LOKASI','PENGGUNA','PEROLEHAN',
-                 'RUJUKAN_PEROLEHAN','TARIKH_BELI','TAMAT_JAMINAN','HARGA','PEMBEKAL','STATUS','CATATAN','NO_GAJI'];
+                 'RUJUKAN_PEROLEHAN','TARIKH_BELI','TAMAT_JAMINAN','HARGA','PEMBEKAL','STATUS','CATATAN','NO_GAJI',
+                 'HOSTNAME','ALAMAT_IP','MAC','KATEGORI'];
+// Kategori utama ikut jenis (jika KATEGORI kosong)
+var KAT_MAP = {
+  'Komputer Desktop':'Komputer', 'Notebook':'Komputer', 'Tablet':'Komputer',
+  'Access Point':'Rangkaian', 'Switch':'Rangkaian', 'Wireless Controller':'Rangkaian', 'Firewall':'Rangkaian', 'Router':'Rangkaian',
+  'Fiber (FTU/FDC)':'Rangkaian', 'Wireless Outdoor (P2P)':'Rangkaian', 'SFP Transceiver':'Rangkaian', 'UPS':'Rangkaian', 'Rak Rangkaian':'Rangkaian',
+  'Server':'Server & Storan', 'Rak Server':'Server & Storan', 'Storan':'Server & Storan',
+  'Pencetak':'Pencetak & Pengimbas', 'Pengimbas':'Pencetak & Pengimbas',
+  'Projektor LCD':'Audio Visual', 'Skrin Projektor':'Audio Visual', 'Video Conference':'Audio Visual', 'Kamera Web':'Audio Visual'
+};
+function kat_(jenis) { return KAT_MAP[String(jenis || '').trim()] || 'Lain-lain'; }
 
 /* ---------- setup ---------- */
 function setup() {
@@ -50,7 +63,19 @@ function setup() {
   }
   Logger.log('Staf dibaca dari e-Jawatankuasa: ' + staf_(true).length + ' orang');
   padanStaf();
+  isiKategori();
   bump_();
+}
+
+/** Isi KATEGORI yang kosong ikut JENIS. */
+function isiKategori() {
+  ['ASET','PELUPUSAN'].forEach(function (n) {
+    var sh = sheet_(n), lr = sh.getLastRow(); if (lr < 2) return;
+    var h = header_(sh), cj = h.indexOf('JENIS'), ck = h.indexOf('KATEGORI'); if (cj < 0 || ck < 0) return;
+    var J = sh.getRange(2, cj + 1, lr - 1, 1).getValues(), K = sh.getRange(2, ck + 1, lr - 1, 1).getValues();
+    var out = K.map(function (r, i) { return [r[0] || (J[i][0] ? kat_(J[i][0]) : '')]; });
+    sh.getRange(2, ck + 1, lr - 1, 1).setValues(out);
+  });
 }
 
 /** Isi NO_GAJI bagi aset yang ada nama PENGGUNA sepadan dengan senarai staf. Boleh dijalankan semula bila-bila. */
@@ -173,6 +198,7 @@ function all_(u, q) {
     lupus: read_(sheet_('PELUPUSAN')).filter(function (r) { return r.ID; }),
     pm: read_(sheet_('SENGGARAAN')).filter(function (r) { return r.ID; }),
     jadual: read_(sheet_('JADUAL_PM')).filter(function (r) { return r.TAHUN; }),
+    vlan: (function () { var v = SpreadsheetApp.getActive().getSheetByName('VLAN'); return v ? read_(v).filter(function (r) { return r.VLAN_ID !== '' || r.NAMA; }) : []; })(),
     staf: staf_(false),
     stafErr: STAF_ERR
   };
@@ -201,6 +227,14 @@ function saveAset_(u, d) {
   var sh = sheet_('ASET');
   var dup = dupSiri_(o.NO_SIRI, d.ID);
   if (dup) return {ok:false, error:'No siri ' + o.NO_SIRI + ' sudah ada pada aset ' + dup};
+  if (o.ALAMAT_IP) {
+    if (!/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(o.ALAMAT_IP) || o.ALAMAT_IP.split('.').some(function (x) { return +x > 255; }))
+      return {ok:false, error:'Alamat IP tidak sah: ' + o.ALAMAT_IP};
+    var dIp = dupCol_('ALAMAT_IP', o.ALAMAT_IP, d.ID);
+    if (dIp) return {ok:false, error:'Alamat IP ' + o.ALAMAT_IP + ' sudah digunakan oleh aset ' + dIp};
+  }
+  if (o.MAC) o.MAC = o.MAC.toUpperCase().replace(/[^0-9A-F]/g, '');
+  if ('KATEGORI' in o && !o.KATEGORI && o.JENIS) o.KATEGORI = kat_(o.JENIS);
   o.TARIKH_KEMASKINI = new Date(); o.DIKEMASKINI_OLEH = u.nama || u.id;
   if (d.ID) {
     var r = findRow_(sh, 'ID', d.ID);
@@ -211,6 +245,13 @@ function saveAset_(u, d) {
   o.ID = nextId_(); if (!o.STATUS) o.STATUS = 'Aktif';
   var row2 = appendObj_(sh, o); log_(u.id, 'tambah aset', o.ID, o.JENIS + ' ' + (o.NO_SIRI || ''));
   bump_(); return {ok:true, id:o.ID, row:row2, ver:ver_()};
+}
+function dupCol_(col, val, selfId) {
+  var sh = sheet_('ASET'), lr = sh.getLastRow(); if (lr < 2) return null;
+  var h = header_(sh), ci = h.indexOf('ID'), cv = h.indexOf(col); if (ci < 0 || cv < 0) return null;
+  var ids = sh.getRange(2, ci + 1, lr - 1, 1).getValues(), vs = sh.getRange(2, cv + 1, lr - 1, 1).getValues(), k = String(val).trim();
+  for (var i = 0; i < vs.length; i++) if (String(ids[i][0]) !== String(selfId || '') && String(vs[i][0]).trim() === k) return ids[i][0];
+  return null;
 }
 function dupSiri_(siri, selfId) {
   var k = String(siri || '').toUpperCase().replace(/[^A-Z0-9]/g, '');

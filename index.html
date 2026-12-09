@@ -87,18 +87,18 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 <section id="vPw" class="hide"><div class="card lpw"><h2>Tukar Kata Laluan</h2><p class="small">Sila tetapkan kata laluan baharu sebelum meneruskan. Sekurang-kurangnya 10 aksara, ada huruf besar, huruf kecil dan nombor.</p><label>Kata laluan baharu</label><input id="np1" type="password" autocomplete="new-password"><label>Ulang kata laluan baharu</label><input id="np2" type="password" autocomplete="new-password"><button class="btn w" id="npok">Simpan &amp; Masuk</button><div class="msg" id="nperr"></div></div></section>
 <section id="vApp" class="hide"><div class="dash">
  <aside class="side"><div class="brand"><img src="logo.png" alt="MRSM" class="slogo"><div><b>MRSM Arau</b><small>Unit ICT</small></div></div>
-  <nav class="sl" id="nav"><a data-v="dash">&#128202; Papan Pemuka</a><a data-v="aset">&#128187; Senarai Aset</a><a data-v="pm">&#128295; Senggaraan (PM)</a><a data-v="lupus">&#128465; Pelupusan</a><a data-v="lap">&#128424; Laporan</a><a data-v="usr" id="navUsr" class="hide">&#128100; Pengguna</a></nav>
+  <nav class="sl" id="nav"><a data-v="dash">&#128202; Papan Pemuka</a><a data-v="aset">&#128187; Senarai Aset</a><a data-v="pm">&#128295; Senggaraan (PM)</a><a data-v="ip">&#127760; Rangkaian &amp; IP</a><a data-v="lupus">&#128465; Pelupusan</a><a data-v="lap">&#128424; Laporan</a><a data-v="usr" id="navUsr" class="hide">&#128100; Pengguna</a></nav>
   <div class="sf"><a id="sout">&#128682; Log Keluar</a></div></aside>
  <div style="min-width:0">
   <!-- PAPAN PEMUKA -->
   <div id="v-dash"><h2 class="dt" id="wel"></h2><div class="stats" id="stats"></div>
    <div class="card"><h2 id="kitT">Kitaran PM semasa</h2><div id="kitB"></div></div>
-   <div class="grid2"><div class="card"><h2>Aset aktif ikut jenis</h2><div id="byJ"></div></div><div class="card"><h2>Lokasi paling banyak aset</h2><div id="byL"></div></div></div>
+   <div class="grid2"><div class="card"><h2>Aset aktif ikut kategori</h2><div id="byJ"></div></div><div class="card"><h2>Lokasi paling banyak aset</h2><div id="byL"></div></div></div>
    <div class="card"><h2>Jaminan tamat dalam 90 hari</h2><div id="warr" class="small"></div></div></div>
   <!-- SENARAI ASET -->
   <div id="v-aset" class="hide"><h2 class="dt">Senarai Aset</h2>
-   <div class="card"><div class="bar"><div style="flex:2;min-width:200px"><label>Carian (no siri, no harta, model, lokasi, pengguna)</label><input id="aq" placeholder="Taip untuk cari..."></div>
-    <div><label>Jenis</label><select id="aj"></select></div><div><label>Lokasi</label><select id="al"></select></div><div><label>Status</label><select id="as"><option value="">Semua</option><option>Aktif</option><option>Rosak</option></select></div></div>
+   <div class="card"><div class="bar"><div style="flex:2;min-width:200px"><label>Carian (no siri, no harta, model, lokasi, pengguna, IP)</label><input id="aq" placeholder="Taip untuk cari..."></div>
+    <div><label>Kategori</label><select id="ak"></select></div><div><label>Jenis</label><select id="aj"></select></div><div><label>Lokasi</label><select id="al"></select></div><div><label>Status</label><select id="as"><option value="">Semua</option><option>Aktif</option><option>Rosak</option></select></div></div>
     <div class="bar" style="margin:0"><button class="btn" style="margin:0" id="aAdd">+ Tambah Aset</button><button class="b2" id="aXls">Eksport Excel</button><button class="b2" id="aPrn">Cetak senarai</button><span class="small" id="aCnt" style="margin-left:auto"></span></div></div>
    <div class="card wrap"><table><thead><tr><th>ID</th><th>Jenis</th><th>Jenama &amp; Model</th><th>No Siri</th><th>No Harta</th><th>Lokasi / Pengguna</th><th>PM terakhir</th><th>Status</th></tr></thead><tbody id="aBody"></tbody></table><div class="more"><button class="b2 hide" id="aMore">Tunjuk lagi</button></div></div></div>
   <!-- PM -->
@@ -112,6 +112,12 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
     <p class="small">Isi lokasi yang dirancang untuk setiap kitaran. Lebih dari satu lokasi, pisahkan dengan tanda koma.</p><div id="jBody"></div><button class="btn" id="jSave">Simpan jadual</button><div class="msg" id="jMsg"></div></div>
    <div class="card"><div class="bar"><div><h2 style="margin:0">Rekod senggaraan</h2></div><div style="flex:none;min-width:110px"><label>Tahun</label><select id="rY"></select></div><div style="flex:none;min-width:140px"><label>Kitaran</label><select id="rK"></select></div></div>
     <div class="wrap"><table><thead><tr><th>Tarikh</th><th>Aset</th><th>Lokasi</th><th>Kerja</th><th>Keputusan</th><th>Tindakan / catatan</th><th></th></tr></thead><tbody id="rBody"></tbody></table></div></div></div>
+  <!-- RANGKAIAN & IP -->
+  <div id="v-ip" class="hide"><h2 class="dt">Rangkaian &amp; Alamat IP</h2>
+   <div class="card"><h2>Skim VLAN &amp; subnet</h2><p class="small" style="margin-top:0">Disunting terus dalam tab VLAN pada Google Sheet.</p><div class="wrap"><table><thead><tr><th>VLAN</th><th>Nama</th><th>Subnet</th><th>Julat IP</th><th>Mask</th><th>Gateway</th><th>Aset berdaftar</th></tr></thead><tbody id="vBody"></tbody></table></div></div>
+   <div class="card"><div class="bar"><div style="flex:2;min-width:200px"><label>Carian (IP, hostname, MAC, lokasi, no siri)</label><input id="iq" placeholder="cth: 10.221.90.2 atau ASPA"></div><div><label>Subnet</label><select id="iv"></select></div><div><label>Jenis</label><select id="ij"></select></div></div>
+    <div class="bar" style="margin:0"><button class="b2" id="iXls">Eksport Excel</button><button class="b2" id="iPrn">Cetak senarai</button><span class="small" id="iCnt" style="margin-left:auto"></span></div></div>
+   <div class="card wrap"><table><thead><tr><th>Alamat IP</th><th>Hostname</th><th>MAC</th><th>Jenis / Model</th><th>No Siri</th><th>Lokasi</th></tr></thead><tbody id="iBody"></tbody></table><div class="more"><button class="b2 hide" id="iMore">Tunjuk lagi</button></div></div></div>
   <!-- PELUPUSAN -->
   <div id="v-lupus" class="hide"><h2 class="dt">Pelupusan</h2>
    <div class="card"><div class="bar"><div style="flex:2"><label>Carian</label><input id="lq" placeholder="No siri, model, sebab, no rujukan..."></div><div><label>Tahun lupus</label><select id="ly"></select></div></div>
@@ -121,7 +127,8 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
   <div id="v-lap" class="hide"><h2 class="dt">Laporan</h2><div class="grid2">
    <div class="card"><h2>Senarai aset ikut lokasi</h2><label>Lokasi</label><select id="r1L"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="aset">Cetak</button><button class="b2" data-x="aset">Excel</button></div></div>
    <div class="card"><h2>Aset ikut pengguna (staf)</h2><p class="small">Aset yang diserahkan kepada staf, dengan jawatan dan jabatan dari rekod staf.</p><div class="bar"><button class="btn" style="margin:0" data-r="peng">Cetak</button><button class="b2" data-x="peng">Excel</button></div></div>
-   <div class="card"><h2>Ringkasan aset</h2><p class="small">Bilangan aset ikut jenis dan status, dan nilai perolehan.</p><div class="bar"><button class="btn" style="margin:0" data-r="ring">Cetak</button><button class="b2" data-x="ring">Excel</button></div></div>
+   <div class="card"><h2>Senarai alamat IP</h2><p class="small">Semua aset yang ada alamat IP, ikut susunan IP.</p><div class="bar"><button class="btn" style="margin:0" data-r="ip">Cetak</button><button class="b2" data-x="ip">Excel</button></div></div>
+   <div class="card"><h2>Ringkasan aset</h2><p class="small">Bilangan aset ikut kategori, jenis dan status, dan nilai perolehan.</p><div class="bar"><button class="btn" style="margin:0" data-r="ring">Cetak</button><button class="b2" data-x="ring">Excel</button></div></div>
    <div class="card"><h2>Laporan PM kitaran</h2><div class="row"><div><label>Tahun</label><select id="r3Y"></select></div><div><label>Kitaran</label><select id="r3K"></select></div></div><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="pm">Cetak</button><button class="b2" data-x="pm">Excel</button></div></div>
    <div class="card"><h2>Laporan PM tahunan (SKT)</h2><label>Tahun</label><select id="r4Y"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="skt">Cetak</button><button class="b2" data-x="skt">Excel</button></div></div>
    <div class="card"><h2>Aset belum PM</h2><p class="small">Aset aktif yang belum ada rekod PM pada tahun dipilih.</p><label>Tahun</label><select id="r5Y"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="belum">Cetak</button><button class="b2" data-x="belum">Excel</button></div></div>
@@ -140,13 +147,14 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 <!-- dialog aset -->
 <div class="dlg hide" id="dA"><div><div class="hd"><h2 id="dAh" style="margin:0">Aset</h2><button class="x" data-close="dA">&times;</button></div>
  <div id="dAv"></div>
- <div id="dAf"><div class="row"><div><label>Jenis *</label><input id="fJENIS" list="lJ"></div><div><label>Jenama &amp; model</label><input id="fJENAMA_MODEL"></div></div>
+ <div id="dAf"><div class="row"><div><label>Kategori</label><select id="fKATEGORI"><option value="">(ikut jenis)</option><option>Komputer</option><option>Rangkaian</option><option>Server &amp; Storan</option><option>Pencetak &amp; Pengimbas</option><option>Audio Visual</option><option>Lain-lain</option></select></div><div><label>Jenis *</label><input id="fJENIS" list="lJ"></div></div><div class="row"><div><label>Jenama &amp; model</label><input id="fJENAMA_MODEL"></div></div>
   <div class="row"><div><label>No siri</label><input id="fNO_SIRI"></div><div><label>No harta / no pendaftaran</label><input id="fNO_HARTA"></div></div>
   <div class="row"><div><label>Model monitor</label><input id="fMODEL_MONITOR"></div><div><label>No siri monitor</label><input id="fNO_SIRI_MONITOR"></div></div>
   <div class="row"><div><label>Lokasi</label><input id="fLOKASI" list="lL"></div><div><label>Pengguna (taip nama staf)</label><div style="position:relative"><input id="fPENGGUNA" autocomplete="off" placeholder="cth: hasbullah"><div id="fSug" class="sug hide"></div></div><input type="hidden" id="fNO_GAJI"><div class="small" id="fStaf" style="margin-top:3px"></div></div></div>
   <div class="row"><div><label>Perolehan</label><select id="fPEROLEHAN"><option>Beli</option><option>Sewa</option><option>Sumbangan</option></select></div><div><label>No tender / rujukan perolehan</label><input id="fRUJUKAN_PEROLEHAN"></div></div>
   <div class="row"><div><label>Tarikh beli</label><input type="date" id="fTARIKH_BELI"></div><div><label>Tamat jaminan</label><input type="date" id="fTAMAT_JAMINAN"></div></div>
   <div class="row"><div><label>Harga (RM)</label><input id="fHARGA" inputmode="decimal"></div><div><label>Pembekal</label><input id="fPEMBEKAL"></div></div>
+  <div class="row3"><div><label>Hostname</label><input id="fHOSTNAME" autocomplete="off"></div><div><label>Alamat IP</label><input id="fALAMAT_IP" autocomplete="off" placeholder="cth: 10.221.90.20"></div><div><label>MAC address</label><input id="fMAC" autocomplete="off"></div></div>
   <div class="row"><div><label>Status</label><select id="fSTATUS"><option>Aktif</option><option>Rosak</option></select></div><div></div></div>
   <label>Catatan</label><textarea id="fCATATAN" rows="2"></textarea>
   <div class="bar" style="margin-top:14px"><button class="btn" style="margin:0" id="fSave">Simpan</button><button class="b2 hide" id="fPM">Rekod senggaraan</button><button class="b2 red hide" id="fLupus">Isytihar lupus</button></div><div class="msg" id="fMsg"></div></div>
@@ -168,6 +176,6 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 
 <div id="pv" class="hide"><div class="tb"><button class="hbtn" id="pvP">Cetak / Simpan PDF</button><button class="b2" id="pvX">Tutup</button></div><div id="pvB"></div></div>
 <div class="toast hide" id="toast"></div>
-<script src="app.js?v=20261209f"></script>
+<script src="app.js?v=20261209g"></script>
 </body>
 </html>
