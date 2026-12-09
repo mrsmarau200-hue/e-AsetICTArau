@@ -34,7 +34,7 @@ function kit(s) { var m = /^(\d{4})-(\d{2})/.exec(s || ""); return m ? {y: +m[1]
 function curKit() { var d = new Date(); return {y: d.getFullYear(), k: Math.floor(d.getMonth() / 2) + 1}; }
 function uniq(a) { return Array.from(new Set(a.filter(function (x) { return x !== "" && x != null; }))).sort(function (a, b) { return String(a).localeCompare(String(b), "ms"); }); }
 function opts(sel, arr, all, keep) { var v = keep ? sel.value : ""; sel.innerHTML = (all ? '<option value="">' + all + "</option>" : "") + arr.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + "</option>"; }).join(""); if (v && arr.indexOf(v) >= 0) sel.value = v; }
-function stTag(s) { return '<span class="tag ' + (s === "Rosak" ? "t-bad" : s === "Lupus" ? "t-mut" : "t-ok") + '">' + esc(s || "Aktif") + "</span>"; }
+function stTag(s) { return '<span class="tag ' + (s === "Rosak" ? "t-bad" : s === "Lupus" ? "t-mut" : s === "Proses Lupus" ? "t-amb" : "t-ok") + '">' + esc(s || "Aktif") + "</span>"; }
 function kpTag(s) { return '<span class="tag ' + (s === "Rosak" ? "t-bad" : s === "Ada masalah" ? "t-amb" : "t-ok") + '">' + esc(s) + "</span>"; }
 function tahunList() { var y = new Date().getFullYear(), s = [y, y - 1, y + 1]; DB.pm.forEach(function (p) { if (p.TAHUN) s.push(+p.TAHUN); }); DB.jadual.forEach(function (j) { s.push(+j.TAHUN); }); return uniq(s).sort(function (a, b) { return b - a; }); }
 async function sha(s) { var b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return Array.from(new Uint8Array(b)).map(function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
@@ -165,7 +165,7 @@ function rDash() {
   var A = DB.aset, c = curKit(), pk = pmIn(c.y, c.k), py = pmIn(c.y);
   $("wel").textContent = "Selamat datang, " + (USER.nama || USER.id);
   var nilai = A.reduce(function (s, a) { return s + (Number(a.HARGA) || 0); }, 0);
-  $("stats").innerHTML = [["Aset aktif", A.filter(function (a) { return a.STATUS !== "Rosak"; }).length, "var(--ac)"], ["Aset rosak", A.filter(function (a) { return a.STATUS === "Rosak"; }).length, "#d9534f"], ["Telah dilupus", DB.lupus.length, "#7c8a80"], ["Aset di-PM tahun " + c.y, Object.keys(py).length, "#3b82c4"], ["Nilai perolehan (RM)", Math.round(nilai).toLocaleString("ms-MY"), "#f5b335"]]
+  $("stats").innerHTML = [["Aset aktif", A.filter(function (a) { return a.STATUS !== "Rosak" && a.STATUS !== "Proses Lupus"; }).length, "var(--ac)"], ["Aset rosak", A.filter(function (a) { return a.STATUS === "Rosak"; }).length, "#d9534f"], ["Proses lupus", A.filter(function (a) { return a.STATUS === "Proses Lupus"; }).length, "#e0a23a"], ["Telah dilupus", DB.lupus.length, "#7c8a80"], ["Aset di-PM tahun " + c.y, Object.keys(py).length, "#3b82c4"], ["Nilai perolehan (RM)", Math.round(nilai).toLocaleString("ms-MY"), "#f5b335"]]
     .map(function (x) { return '<div class="st" style="--c:' + x[2] + '"><b>' + x[1] + "</b><span>" + x[0] + "</span></div>"; }).join("");
   var j = jadual(c.y)[c.k - 1], L = splitL(j.LOKASI);
   $("kitT").textContent = "Kitaran PM semasa: Kitaran " + c.k + " (" + j.BULAN + " " + c.y + ")";
@@ -654,17 +654,17 @@ function report(t) {
     return {title: "SENARAI ASET ICT IKUT PENGGUNA", sub: n2 + " aset diserahkan kepada " + Object.keys(g2).length + " pengguna", body: tbl(GH, GR), xh: GH, xr: GR};
   }
   if (t === "ring") {
-    var J = {}, add = function (a) { var k = kat(a) + "\u0001" + (a.JENIS || "-"); return J[k] = J[k] || {a: 0, r: 0, l: 0, n: 0}; };
-    DB.aset.forEach(function (a) { var x = add(a); x[a.STATUS === "Rosak" ? "r" : "a"]++; x.n += Number(a.HARGA) || 0; });
+    var J = {}, add = function (a) { var k = kat(a) + "\u0001" + (a.JENIS || "-"); return J[k] = J[k] || {a: 0, r: 0, p: 0, l: 0, n: 0}; };
+    DB.aset.forEach(function (a) { var x = add(a); x[a.STATUS === "Rosak" ? "r" : a.STATUS === "Proses Lupus" ? "p" : "a"]++; x.n += Number(a.HARGA) || 0; });
     DB.lupus.forEach(function (a) { add(a).l++; });
-    var H = ["Kategori", "Jenis", "Aktif", "Rosak", "Jumlah dalam simpanan", "Dilupus", "Nilai perolehan aset dalam simpanan (RM)"], tot = [0, 0, 0, 0, 0], R = [];
+    var H = ["Kategori", "Jenis", "Aktif", "Rosak", "Proses lupus", "Jumlah dalam simpanan", "Dilupus", "Nilai perolehan aset dalam simpanan (RM)"], tot = [0, 0, 0, 0, 0, 0], R = [];
     KATS.forEach(function (kt) {
       var ks = Object.keys(J).filter(function (k) { return k.split("\u0001")[0] === kt; }).sort(); if (!ks.length) return;
-      var st = [0, 0, 0, 0, 0];
-      ks.forEach(function (k) { var x = J[k]; [x.a, x.r, x.a + x.r, x.l, x.n].forEach(function (v, i) { st[i] += v; tot[i] += v; }); R.push([kt, k.split("\u0001")[1], x.a, x.r, x.a + x.r, x.l, rm(x.n)]); });
-      R.push([{h: "<b>" + esc(kt) + "</b>", t: kt}, {h: "<b>Jumlah</b>", t: "Jumlah"}, st[0], st[1], st[2], st[3], rm(st[4])]);
+      var st = [0, 0, 0, 0, 0, 0];
+      ks.forEach(function (k) { var x = J[k]; x.p = x.p || 0; [x.a, x.r, x.p, x.a + x.r + x.p, x.l, x.n].forEach(function (v, i) { st[i] += v; tot[i] += v; }); R.push([kt, k.split("\u0001")[1], x.a, x.r, x.p, x.a + x.r + x.p, x.l, rm(x.n)]); });
+      R.push([{h: "<b>" + esc(kt) + "</b>", t: kt}, {h: "<b>Jumlah</b>", t: "Jumlah"}, st[0], st[1], st[2], st[3], st[4], rm(st[5])]);
     });
-    R.push([{h: "<b>JUMLAH KESELURUHAN</b>", t: "JUMLAH KESELURUHAN"}, "", tot[0], tot[1], tot[2], tot[3], rm(tot[4])]);
+    R.push([{h: "<b>JUMLAH KESELURUHAN</b>", t: "JUMLAH KESELURUHAN"}, "", tot[0], tot[1], tot[2], tot[3], tot[4], rm(tot[5])]);
     return {title: "RINGKASAN ASET ICT", sub: "Sehingga " + fd(today()), body: tbl(H, R), xh: H, xr: R.map(function (r) { return r.map(function (c) { return c && c.h ? c.t : c; }); })};
   }
   if (t === "pm") {
@@ -685,6 +685,12 @@ function report(t) {
       return [j.k, j.BULAN + " " + sy, j.LOKASI || "-", plan || "-", plan ? d : n, plan ? Math.round(100 * d / plan) + "%" : "-", fd(last), ok ? "Siap" : n ? "Sebahagian" : "Belum"];
     });
     return {title: "LAPORAN PELAKSANAAN SENGGARAAN PENCEGAHAN (PM) ASET ICT TAHUN " + sy, sub: "Sasaran SKT: 6 kitaran setahun · Kitaran siap: " + done + " / 6", body: tbl(SH, SR), xh: SH, xr: SR};
+  }
+  if (t === "proses") {
+    var PS = DB.aset.filter(function (a) { return a.STATUS === "Proses Lupus"; }).sort(function (a, b) { return (a.JENIS + a.ID).localeCompare(b.JENIS + b.ID); });
+    var PSH = ["Bil", "ID", "Kategori", "Jenis", "Jenama & Model", "No Siri", "No Harta", "Lokasi", "Tarikh Beli", "Catatan"];
+    var PSR = PS.map(function (a, i) { return [i + 1, a.ID, kat(a), a.JENIS, a.JENAMA_MODEL, a.NO_SIRI, a.NO_HARTA, a.LOKASI, a.TARIKH_BELI ? fd(a.TARIKH_BELI) : "", a.CATATAN]; });
+    return {title: "SENARAI ASET ICT DALAM PROSES PELUPUSAN", sub: "Jumlah: " + PS.length + " aset", body: tbl(PSH, PSR), xh: PSH, xr: PSR};
   }
   if (t === "belum") {
     var by = +$("r5Y").value, pyr = pmIn(by), B = DB.aset.filter(function (a) { return !pyr[a.ID]; });

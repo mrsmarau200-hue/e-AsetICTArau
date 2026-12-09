@@ -98,7 +98,7 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
   <!-- SENARAI ASET -->
   <div id="v-aset" class="hide"><h2 class="dt">Senarai Aset</h2>
    <div class="card"><div class="bar"><div style="flex:2;min-width:200px"><label>Carian (no siri, no harta, model, lokasi, pengguna, IP)</label><input id="aq" placeholder="Taip untuk cari..."></div>
-    <div><label>Kategori</label><select id="ak"></select></div><div><label>Jenis</label><select id="aj"></select></div><div><label>Lokasi</label><select id="al"></select></div><div><label>Status</label><select id="as"><option value="">Semua</option><option>Aktif</option><option>Rosak</option></select></div></div>
+    <div><label>Kategori</label><select id="ak"></select></div><div><label>Jenis</label><select id="aj"></select></div><div><label>Lokasi</label><select id="al"></select></div><div><label>Status</label><select id="as"><option value="">Semua</option><option>Aktif</option><option>Rosak</option><option>Proses Lupus</option></select></div></div>
     <div class="bar" style="margin:0"><button class="btn" style="margin:0" id="aAdd">+ Tambah Aset</button><button class="b2" id="aXls">Eksport Excel</button><button class="b2" id="aPrn">Cetak senarai</button><span class="small" id="aCnt" style="margin-left:auto"></span></div></div>
    <div class="card wrap"><table><thead><tr><th>ID</th><th>Jenis</th><th>Jenama &amp; Model</th><th>No Siri</th><th>No Harta</th><th>Lokasi / Pengguna</th><th>PM terakhir</th><th>Status</th></tr></thead><tbody id="aBody"></tbody></table><div class="more"><button class="b2 hide" id="aMore">Tunjuk lagi</button></div></div></div>
   <!-- PM -->
@@ -131,6 +131,7 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
    <div class="card"><h2>Ringkasan aset</h2><p class="small">Bilangan aset ikut kategori, jenis dan status, dan nilai perolehan.</p><div class="bar"><button class="btn" style="margin:0" data-r="ring">Cetak</button><button class="b2" data-x="ring">Excel</button></div></div>
    <div class="card"><h2>Laporan PM kitaran</h2><div class="row"><div><label>Tahun</label><select id="r3Y"></select></div><div><label>Kitaran</label><select id="r3K"></select></div></div><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="pm">Cetak</button><button class="b2" data-x="pm">Excel</button></div></div>
    <div class="card"><h2>Laporan PM tahunan (SKT)</h2><label>Tahun</label><select id="r4Y"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="skt">Cetak</button><button class="b2" data-x="skt">Excel</button></div></div>
+   <div class="card"><h2>Aset dalam proses lupus</h2><p class="small">Aset berstatus Proses Lupus yang belum diisytihar lupus.</p><div class="bar"><button class="btn" style="margin:0" data-r="proses">Cetak</button><button class="b2" data-x="proses">Excel</button></div></div>
    <div class="card"><h2>Aset belum PM</h2><p class="small">Aset aktif yang belum ada rekod PM pada tahun dipilih.</p><label>Tahun</label><select id="r5Y"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="belum">Cetak</button><button class="b2" data-x="belum">Excel</button></div></div>
    <div class="card"><h2>Senarai pelupusan</h2><label>Tahun lupus</label><select id="r6Y"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="lupus">Cetak</button><button class="b2" data-x="lupus">Excel</button></div></div>
   </div></div>
@@ -179,7 +180,7 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
   <div class="row"><div><label>Tarikh beli</label><input type="date" id="fTARIKH_BELI"></div><div><label>Tamat jaminan</label><input type="date" id="fTAMAT_JAMINAN"></div></div>
   <div class="row"><div><label>Harga (RM)</label><input id="fHARGA" inputmode="decimal"></div><div><label>Pembekal</label><input id="fPEMBEKAL"></div></div>
   <div class="row3"><div><label>Hostname</label><input id="fHOSTNAME" autocomplete="off"></div><div><label>Alamat IP</label><input id="fALAMAT_IP" autocomplete="off" placeholder="cth: 10.221.90.20"></div><div><label>MAC address</label><input id="fMAC" autocomplete="off"></div></div>
-  <div class="row"><div><label>Status</label><select id="fSTATUS"><option>Aktif</option><option>Rosak</option></select></div><div></div></div>
+  <div class="row"><div><label>Status</label><select id="fSTATUS"><option>Aktif</option><option>Rosak</option><option>Proses Lupus</option></select></div><div></div></div>
   <label>Catatan</label><textarea id="fCATATAN" rows="2"></textarea>
   <div class="bar" style="margin-top:14px"><button class="btn" style="margin:0" id="fSave">Simpan</button><button class="b2 hide" id="fPM">Rekod senggaraan</button><button class="b2 red hide" id="fLupus">Isytihar lupus</button></div><div class="msg" id="fMsg"></div></div>
  <div id="dAh2" class="hide"><h2 style="margin-top:16px">Sejarah senggaraan</h2><div class="wrap"><table><thead><tr><th>Tarikh</th><th>Kerja</th><th>Keputusan</th><th>Semakan</th><th>Tindakan / catatan</th><th>Kos</th></tr></thead><tbody id="dAhist"></tbody></table></div></div>
@@ -194,12 +195,12 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 <!-- dialog PM satu aset -->
 <div class="dlg hide" id="dP"><div style="max-width:560px"><div class="hd"><h2 style="margin:0">Rekod Senggaraan</h2><button class="x" data-close="dP">&times;</button></div>
  <p class="small" id="dPi"></p><div class="row"><div><label>Tarikh</label><input type="date" id="sD"></div><div><label>Jenis kerja</label><select id="sJ"><option>PM</option><option>Pembaikan</option></select></div></div>
- <div id="sCk"></div><div class="row"><div><label>Keputusan</label><select id="sK"><option>Baik</option><option>Ada masalah</option><option>Rosak</option></select></div><div><label>Status aset selepas ini</label><select id="sS"><option>Aktif</option><option>Rosak</option></select></div></div>
+ <div id="sCk"></div><div class="row"><div><label>Keputusan</label><select id="sK"><option>Baik</option><option>Ada masalah</option><option>Rosak</option></select></div><div><label>Status aset selepas ini</label><select id="sS"><option>Aktif</option><option>Rosak</option><option>Proses Lupus</option></select></div></div>
  <label>Tindakan diambil</label><textarea id="sTd" rows="2"></textarea><div class="row"><div><label>Kos (RM)</label><input id="sKo" inputmode="decimal"></div><div><label>Juruteknik / pembekal</label><input id="sJt"></div></div><label>Catatan</label><input id="sC">
  <button class="btn w" id="sOk">Simpan</button><div class="msg" id="sMsg"></div></div></div>
 
 <div id="pv" class="hide"><div class="tb"><button class="hbtn" id="pvP">Cetak / Simpan PDF</button><button class="b2" id="pvX">Tutup</button></div><div id="pvB"></div></div>
 <div class="toast hide" id="toast"></div>
-<script src="app.js?v=20261209l"></script>
+<script src="app.js?v=20261209n"></script>
 </body>
 </html>
