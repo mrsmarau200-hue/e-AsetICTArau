@@ -4,7 +4,7 @@ var API_URL = "https://script.google.com/macros/s/AKfycbx1VXJc-HK8hlY3P74UPq1phu
 var SALT = "mrsm-arau-aset";
 
 var $ = function (id) { return document.getElementById(id); };
-var TOKEN = "", USER = null, VER = "", DB = {aset: [], lupus: [], pm: [], jadual: [], users: []};
+var TOKEN = "", USER = null, VER = "", DB = {aset: [], lupus: [], pm: [], jadual: [], users: [], staf: []};
 try { TOKEN = sessionStorage.getItem("tok") || ""; } catch (e) {}
 var BULAN = ["Jan - Feb", "Mac - Apr", "Mei - Jun", "Jul - Ogos", "Sep - Okt", "Nov - Dis"];
 var CK = {
@@ -71,7 +71,7 @@ async function call(action, data) {
 }
 async function load(force) {
   var j = await call("all", {ver: force ? "" : VER});
-  if (!j.same) { VER = j.ver; DB = Object.assign({aset: [], lupus: [], pm: [], jadual: [], users: []}, j.data); USER = j.user || USER; render(); }
+  if (!j.same) { VER = j.ver; DB = Object.assign({aset: [], lupus: [], pm: [], jadual: [], users: [], staf: []}, j.data); USER = j.user || USER; render(); }
 }
 
 /* ---------- login ---------- */
@@ -124,6 +124,7 @@ function render() {
   var J = uniq(DB.aset.map(function (a) { return a.JENIS; })), L = uniq(DB.aset.map(function (a) { return a.LOKASI; }));
   opts($("aj"), J, "Semua jenis", 1); opts($("al"), L, "Semua lokasi", 1); opts($("r1L"), L, "Semua lokasi", 1);
   $("lJ").innerHTML = J.map(function (x) { return '<option value="' + esc(x) + '">'; }).join("");
+  $("lStaf").innerHTML = (DB.staf || []).map(function (s) { return '<option value="' + esc(s.NAMA) + '">' + esc((s.JAWATAN || "") + (s.JABATAN ? ", " + s.JABATAN : "") + " · " + s.NO_GAJI) + "</option>"; }).join("");
   $("lL").innerHTML = L.map(function (x) { return '<option value="' + esc(x) + '">'; }).join("");
   var Y = tahunList();
   ["jY", "rY", "r3Y", "r4Y", "r5Y"].forEach(function (id) { var s = $(id), v = s.value; opts(s, Y.map(String)); s.value = v || String(curKit().y); });
@@ -176,7 +177,7 @@ function aFilter() {
   return DB.aset.filter(function (a) {
     if (j && a.JENIS !== j) return false; if (l && a.LOKASI !== l) return false; if (s && (a.STATUS || "Aktif") !== s) return false;
     if (!q) return true;
-    return [a.ID, a.NO_SIRI, a.NO_HARTA, a.JENAMA_MODEL, a.LOKASI, a.PENGGUNA, a.NO_SIRI_MONITOR, a.CATATAN].join(" ").toLowerCase().indexOf(q) >= 0;
+    return [a.ID, a.NO_SIRI, a.NO_HARTA, a.JENAMA_MODEL, a.LOKASI, a.PENGGUNA, a.NO_GAJI, a.NO_SIRI_MONITOR, a.CATATAN].join(" ").toLowerCase().indexOf(q) >= 0;
   });
 }
 function rAset() {
@@ -195,14 +196,25 @@ $("aBody").onclick = function (e) { var tr = e.target.closest("tr[data-id]"); if
 $("aAdd").onclick = function () { openAset(null); };
 document.querySelectorAll("[data-close]").forEach(function (b) { b.onclick = function () { $(b.dataset.close).classList.add("hide"); }; });
 
-var F = ["JENIS", "JENAMA_MODEL", "NO_SIRI", "NO_HARTA", "MODEL_MONITOR", "NO_SIRI_MONITOR", "LOKASI", "PENGGUNA", "PEROLEHAN", "RUJUKAN_PEROLEHAN", "TARIKH_BELI", "TAMAT_JAMINAN", "HARGA", "PEMBEKAL", "STATUS", "CATATAN"];
+var F = ["JENIS", "JENAMA_MODEL", "NO_SIRI", "NO_HARTA", "MODEL_MONITOR", "NO_SIRI_MONITOR", "LOKASI", "PENGGUNA", "NO_GAJI", "PEROLEHAN", "RUJUKAN_PEROLEHAN", "TARIKH_BELI", "TAMAT_JAMINAN", "HARGA", "PEMBEKAL", "STATUS", "CATATAN"];
+function normN(s) { return String(s || "").toUpperCase().replace(/\b(BINTI|BIN|BT|B|A\/L|A\/P)\b/g, " ").replace(/[^A-Z@ ]/g, " ").replace(/\s+/g, " ").trim(); }
+function cariStaf(v, gaji) {
+  var S = DB.staf || [], g = String(gaji || "").trim(), d = String(v || "").replace(/\D/g, "");
+  return (g && S.find(function (s) { return String(s.NO_GAJI) === g; })) || (d.length >= 4 && d === String(v).trim() && S.find(function (s) { return String(s.NO_GAJI) === d; })) || (v && S.find(function (s) { return normN(s.NAMA) === normN(v); })) || null;
+}
+function stafInfo(e) {
+  var v = $("fPENGGUNA").value.trim(), s = cariStaf(v, "");
+  if (s) { if ((!e || e.type !== "input") && $("fPENGGUNA").value !== s.NAMA) $("fPENGGUNA").value = s.NAMA; $("fNO_GAJI").value = s.NO_GAJI; $("fStaf").innerHTML = '<span class="tag t-ok">Staf</span> ' + esc([s.JAWATAN, s.JABATAN, "No. gaji " + s.NO_GAJI].filter(Boolean).join(" · ")); }
+  else { $("fNO_GAJI").value = ""; $("fStaf").textContent = v ? ((DB.staf || []).length ? "Tiada dalam rekod staf (disimpan sebagai teks)." : "Rekod staf belum dimuatkan.") : ""; }
+}
+$("fPENGGUNA").oninput = $("fPENGGUNA").onchange = stafInfo;
 var curA = null;
 function openAset(id) {
   curA = id ? DB.aset.find(function (a) { return a.ID === id; }) : null;
   $("dAh").textContent = curA ? curA.ID + " · " + (curA.JENIS || "") : "Tambah Aset";
   F.forEach(function (k) { $("f" + k).value = curA ? (curA[k] == null ? "" : curA[k]) : k === "PEROLEHAN" ? "Beli" : k === "STATUS" ? "Aktif" : ""; });
   $("dAv").innerHTML = curA ? '<p class="small">Dikemaskini ' + fd(curA.TARIKH_KEMASKINI) + " oleh " + esc(curA.DIKEMASKINI_OLEH || "-") + "</p>" : "";
-  $("fMsg").textContent = "";
+  $("fMsg").textContent = ""; stafInfo();
   ["fPM", "fLupus", "dAh2"].forEach(function (x) { $(x).classList.toggle("hide", !curA); });
   if (curA) {
     var H = DB.pm.filter(function (p) { return p.ID_ASET === curA.ID; }).sort(function (a, b) { return a.TARIKH < b.TARIKH ? 1 : -1; });
@@ -377,6 +389,13 @@ function report(t) {
   if (t === "lupus" || t === "lupusF") {
     var y = t === "lupus" ? $("r6Y").value : "", L = t === "lupusF" ? lFilter() : DB.lupus.filter(function (a) { return !y || (a.TARIKH_LUPUS || "").slice(0, 4) === y; });
     return {title: "SENARAI ASET ICT DILUPUS" + (y ? " TAHUN " + y : ""), sub: "Jumlah: " + L.length + " aset", body: tbl(LH, L.map(lRow)), xh: LH, xr: L.map(lRow)};
+  }
+  if (t === "peng") {
+    var P2 = DB.aset.filter(function (a) { return a.PENGGUNA; }), g2 = {};
+    P2.forEach(function (a) { var s = cariStaf(a.PENGGUNA, a.NO_GAJI), k = s ? s.NAMA : a.PENGGUNA; (g2[k] = g2[k] || {s: s, a: []}).a.push(a); });
+    var GH = ["Bil", "Pengguna", "No. Gaji", "Jawatan", "Jabatan", "ID", "Jenis", "Jenama & Model", "No Siri", "No Harta"], GR = [], n2 = 0;
+    Object.keys(g2).sort().forEach(function (k) { var s = g2[k].s || {}; g2[k].a.forEach(function (a) { GR.push([++n2, k, s.NO_GAJI || "", s.JAWATAN || "", s.JABATAN || "", a.ID, a.JENIS, a.JENAMA_MODEL, a.NO_SIRI, a.NO_HARTA]); }); });
+    return {title: "SENARAI ASET ICT IKUT PENGGUNA", sub: n2 + " aset diserahkan kepada " + Object.keys(g2).length + " pengguna", body: tbl(GH, GR), xh: GH, xr: GR};
   }
   if (t === "ring") {
     var J = {}; DB.aset.forEach(function (a) { var k = a.JENIS || "-"; J[k] = J[k] || {a: 0, r: 0, l: 0, n: 0}; J[k][a.STATUS === "Rosak" ? "r" : "a"]++; J[k].n += Number(a.HARGA) || 0; });

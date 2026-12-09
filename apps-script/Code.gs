@@ -7,10 +7,13 @@
 var SALT_APP = 'mrsm-arau-aset';
 var TOKEN_HOURS = 6;
 var TZ = 'Asia/Kuala_Lumpur';
+// Rekod staf dikongsi dengan e-Jawatankuasa (tab STAF). Tukar ID ini jika senarai staf dipindah.
+var STAF_SHEET_ID = '1plzCK_iEmpx2fkB3pvUwAQrXcTFAjqOj2jRLivRdt24';
+var STAF_TAB = 'STAF';
 
 var COLS = {
   ASET: ['ID','NO_HARTA','NO_SIRI','JENIS','JENAMA_MODEL','MODEL_MONITOR','NO_SIRI_MONITOR','LOKASI','PENGGUNA','PEROLEHAN',
-         'RUJUKAN_PEROLEHAN','TARIKH_BELI','TAMAT_JAMINAN','HARGA','PEMBEKAL','STATUS','CATATAN','TARIKH_KEMASKINI','DIKEMASKINI_OLEH'],
+         'RUJUKAN_PEROLEHAN','TARIKH_BELI','TAMAT_JAMINAN','HARGA','PEMBEKAL','STATUS','CATATAN','TARIKH_KEMASKINI','DIKEMASKINI_OLEH','NO_GAJI'],
   SENGGARAAN: ['ID','ID_ASET','NO_SIRI','JENIS_ASET','LOKASI','TARIKH','JENIS_KERJA','TAHUN','KITARAN','SEMAKAN','KEPUTUSAN',
          'TINDAKAN','KOS','JURUTEKNIK','CATATAN','DIREKOD_OLEH','DIREKOD_PADA'],
   JADUAL_PM: ['TAHUN','KITARAN','BULAN','LOKASI','CATATAN'],
@@ -20,7 +23,7 @@ var COLS = {
 COLS.PELUPUSAN = COLS.ASET.concat(['TARIKH_LUPUS','SEBAB_LUPUS','NO_RUJUKAN_LUPUS','DILUPUS_OLEH']);
 var DATE_COLS = {TARIKH_BELI:1,TAMAT_JAMINAN:1,TARIKH_KEMASKINI:1,TARIKH:1,TARIKH_LUPUS:1};
 var ASET_EDIT = ['NO_HARTA','NO_SIRI','JENIS','JENAMA_MODEL','MODEL_MONITOR','NO_SIRI_MONITOR','LOKASI','PENGGUNA','PEROLEHAN',
-                 'RUJUKAN_PEROLEHAN','TARIKH_BELI','TAMAT_JAMINAN','HARGA','PEMBEKAL','STATUS','CATATAN'];
+                 'RUJUKAN_PEROLEHAN','TARIKH_BELI','TAMAT_JAMINAN','HARGA','PEMBEKAL','STATUS','CATATAN','NO_GAJI'];
 
 /* ---------- setup ---------- */
 function setup() {
@@ -45,7 +48,45 @@ function setup() {
     var y = new Date().getFullYear(), B = ['Jan - Feb','Mac - Apr','Mei - Jun','Jul - Ogos','Sep - Okt','Nov - Dis'];
     for (var k = 1; k <= 6; k++) appendObj_(j, {TAHUN:y, KITARAN:k, BULAN:B[k-1], LOKASI:'', CATATAN:''});
   }
+  Logger.log('Staf dibaca dari e-Jawatankuasa: ' + staf_(true).length + ' orang');
+  padanStaf();
   bump_();
+}
+
+/** Isi NO_GAJI bagi aset yang ada nama PENGGUNA sepadan dengan senarai staf. Boleh dijalankan semula bila-bila. */
+function padanStaf() {
+  var S = staf_(true), idx = {};
+  S.forEach(function (s) { idx[normNama_(s.NAMA)] = s; });
+  var n = 0;
+  ['ASET','PELUPUSAN'].forEach(function (name) {
+    var sh = sheet_(name), h = header_(sh), cP = h.indexOf('PENGGUNA'), cG = h.indexOf('NO_GAJI');
+    if (cP < 0 || cG < 0 || sh.getLastRow() < 2) return;
+    var rg = sh.getRange(2, 1, sh.getLastRow() - 1, h.length), v = rg.getValues(), ch = false;
+    v.forEach(function (r) {
+      if (r[cP] && !r[cG]) { var s = idx[normNama_(r[cP])]; if (s) { r[cG] = "'" + s.NO_GAJI; r[cP] = s.NAMA; n++; ch = true; } }
+    });
+    if (ch) rg.setValues(v);
+  });
+  Logger.log('Aset dipadankan dengan staf: ' + n);
+  return n;
+}
+function normNama_(s) {
+  return String(s || '').toUpperCase().replace(/\b(BINTI|BIN|BT|B|A\/L|A\/P)\b/g, ' ').replace(/[^A-Z@ ]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function staf_(fresh) {
+  var c = CacheService.getScriptCache();
+  if (!fresh) { var v = c.get('staf'); if (v) return JSON.parse(v); }
+  var out = [];
+  try {
+    var sh = SpreadsheetApp.openById(STAF_SHEET_ID).getSheetByName(STAF_TAB);
+    out = read_(sh).filter(function (r) {
+      return /^\d{4,}$/.test(String(r.NO_GAJI).trim()) && r.NAMA && String(r.STATUS || 'AKTIF').toUpperCase().indexOf('AKTIF') === 0;
+    }).map(function (r) {
+      return {NO_GAJI:String(r.NO_GAJI).trim(), NAMA:String(r.NAMA).trim(), GELARAN:r.GELARAN || '', JABATAN:r.JABATAN || '', JAWATAN:r.JAWATAN || ''};
+    });
+  } catch (e) { Logger.log('Gagal baca senarai staf: ' + e); }
+  try { c.put('staf', JSON.stringify(out), 600); } catch (e) {}
+  return out;
 }
 
 /* ---------- entry ---------- */
@@ -129,7 +170,8 @@ function all_(u, q) {
     aset: read_(sheet_('ASET')).filter(function (r) { return r.ID; }),
     lupus: read_(sheet_('PELUPUSAN')).filter(function (r) { return r.ID; }),
     pm: read_(sheet_('SENGGARAAN')).filter(function (r) { return r.ID; }),
-    jadual: read_(sheet_('JADUAL_PM')).filter(function (r) { return r.TAHUN; })
+    jadual: read_(sheet_('JADUAL_PM')).filter(function (r) { return r.TAHUN; }),
+    staf: staf_(false)
   };
   if (u.peranan === 'pentadbir')
     data.users = read_(sheet_('PENGGUNA')).map(function (r) { return {ID:r.ID, NAMA:r.NAMA, PERANAN:r.PERANAN, AKTIF:r.AKTIF}; });
