@@ -124,7 +124,6 @@ function render() {
   var J = uniq(DB.aset.map(function (a) { return a.JENIS; })), L = uniq(DB.aset.map(function (a) { return a.LOKASI; }));
   opts($("aj"), J, "Semua jenis", 1); opts($("al"), L, "Semua lokasi", 1); opts($("r1L"), L, "Semua lokasi", 1);
   $("lJ").innerHTML = J.map(function (x) { return '<option value="' + esc(x) + '">'; }).join("");
-  $("lStaf").innerHTML = (DB.staf || []).map(function (s) { return '<option value="' + esc(s.NAMA) + '">' + esc((s.JAWATAN || "") + (s.JABATAN ? ", " + s.JABATAN : "") + " · " + s.NO_GAJI) + "</option>"; }).join("");
   $("lL").innerHTML = L.map(function (x) { return '<option value="' + esc(x) + '">'; }).join("");
   var Y = tahunList();
   ["jY", "rY", "r3Y", "r4Y", "r5Y"].forEach(function (id) { var s = $(id), v = s.value; opts(s, Y.map(String)); s.value = v || String(curKit().y); });
@@ -202,12 +201,37 @@ function cariStaf(v, gaji) {
   var S = DB.staf || [], g = String(gaji || "").trim(), d = String(v || "").replace(/\D/g, "");
   return (g && S.find(function (s) { return String(s.NO_GAJI) === g; })) || (d.length >= 4 && d === String(v).trim() && S.find(function (s) { return String(s.NO_GAJI) === d; })) || (v && S.find(function (s) { return normN(s.NAMA) === normN(v); })) || null;
 }
+function stafMsg() {
+  if ((DB.staf || []).length) return "Tiada dalam rekod staf (disimpan sebagai teks).";
+  if (DB.stafErr === undefined) return "Rekod staf belum dimuatkan: Apps Script belum dikemaskini (Deploy > New version).";
+  return "Rekod staf gagal dibaca" + (DB.stafErr ? ": " + DB.stafErr : "") + ". Jalankan setup dalam Apps Script dan tekan Allow.";
+}
 function stafInfo(e) {
   var v = $("fPENGGUNA").value.trim(), s = cariStaf(v, "");
   if (s) { if ((!e || e.type !== "input") && $("fPENGGUNA").value !== s.NAMA) $("fPENGGUNA").value = s.NAMA; $("fNO_GAJI").value = s.NO_GAJI; $("fStaf").innerHTML = '<span class="tag t-ok">Staf</span> ' + esc([s.JAWATAN, s.JABATAN, "No. gaji " + s.NO_GAJI].filter(Boolean).join(" · ")); }
-  else { $("fNO_GAJI").value = ""; $("fStaf").textContent = v ? ((DB.staf || []).length ? "Tiada dalam rekod staf (disimpan sebagai teks)." : "Rekod staf belum dimuatkan.") : ""; }
+  else { $("fNO_GAJI").value = ""; $("fStaf").textContent = v ? stafMsg() : ""; }
 }
-$("fPENGGUNA").oninput = $("fPENGGUNA").onchange = stafInfo;
+var sugI = -1, sugL = [];
+function sugShow() {
+  var q = normN($("fPENGGUNA").value), d = $("fPENGGUNA").value.replace(/\D/g, ""), w = q.split(" ").filter(Boolean), box = $("fSug");
+  sugL = (!w.length && !d) ? [] : (DB.staf || []).filter(function (s) { var n = normN(s.NAMA); return (w.length && w.every(function (x) { return n.indexOf(x) >= 0; })) || (d.length >= 3 && String(s.NO_GAJI).indexOf(d) === 0); }).slice(0, 10);
+  sugI = -1;
+  if (!sugL.length || (sugL.length === 1 && sugL[0].NAMA === $("fPENGGUNA").value)) { box.classList.add("hide"); return; }
+  box.innerHTML = sugL.map(function (s, i) { return '<div data-i="' + i + '">' + esc((s.GELARAN ? s.GELARAN + " " : "") + s.NAMA) + "<small>" + esc([s.JAWATAN, s.JABATAN, s.NO_GAJI].filter(Boolean).join(" · ")) + "</small></div>"; }).join("");
+  box.classList.remove("hide");
+}
+function sugPick(i) { var s = sugL[i]; if (!s) return; $("fPENGGUNA").value = s.NAMA; $("fSug").classList.add("hide"); stafInfo(); }
+$("fPENGGUNA").oninput = function (e) { stafInfo(e); sugShow(); };
+$("fPENGGUNA").onchange = stafInfo;
+$("fPENGGUNA").onfocus = sugShow;
+$("fPENGGUNA").onblur = function () { setTimeout(function () { $("fSug").classList.add("hide"); }, 150); };
+$("fPENGGUNA").onkeydown = function (e) {
+  var box = $("fSug"); if (box.classList.contains("hide")) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sugI = (sugI + (e.key === "ArrowDown" ? 1 : -1) + sugL.length) % sugL.length; [].forEach.call(box.children, function (c, i) { c.classList.toggle("on", i === sugI); }); }
+  else if (e.key === "Enter") { e.preventDefault(); sugPick(sugI < 0 ? 0 : sugI); }
+  else if (e.key === "Escape") box.classList.add("hide");
+};
+$("fSug").onmousedown = function (e) { var t = e.target.closest("[data-i]"); if (t) { e.preventDefault(); sugPick(+t.dataset.i); } };
 var curA = null;
 function openAset(id) {
   curA = id ? DB.aset.find(function (a) { return a.ID === id; }) : null;

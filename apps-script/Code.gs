@@ -73,19 +73,21 @@ function padanStaf() {
 function normNama_(s) {
   return String(s || '').toUpperCase().replace(/\b(BINTI|BIN|BT|B|A\/L|A\/P)\b/g, ' ').replace(/[^A-Z@ ]/g, ' ').replace(/\s+/g, ' ').trim();
 }
+var STAF_ERR = '';
 function staf_(fresh) {
   var c = CacheService.getScriptCache();
   if (!fresh) { var v = c.get('staf'); if (v) return JSON.parse(v); }
   var out = [];
   try {
     var sh = SpreadsheetApp.openById(STAF_SHEET_ID).getSheetByName(STAF_TAB);
+    if (!sh) throw new Error('Tab ' + STAF_TAB + ' tidak dijumpai');
     out = read_(sh).filter(function (r) {
       return /^\d{4,}$/.test(String(r.NO_GAJI).trim()) && r.NAMA && String(r.STATUS || 'AKTIF').toUpperCase().indexOf('AKTIF') === 0;
     }).map(function (r) {
       return {NO_GAJI:String(r.NO_GAJI).trim(), NAMA:String(r.NAMA).trim(), GELARAN:r.GELARAN || '', JABATAN:r.JABATAN || '', JAWATAN:r.JAWATAN || ''};
     });
-  } catch (e) { Logger.log('Gagal baca senarai staf: ' + e); }
-  try { c.put('staf', JSON.stringify(out), 600); } catch (e) {}
+  } catch (e) { STAF_ERR = String(e && e.message || e); Logger.log('Gagal baca senarai staf: ' + e); }
+  if (out.length) { try { c.put('staf', JSON.stringify(out), 600); } catch (e) {} }
   return out;
 }
 
@@ -171,7 +173,8 @@ function all_(u, q) {
     lupus: read_(sheet_('PELUPUSAN')).filter(function (r) { return r.ID; }),
     pm: read_(sheet_('SENGGARAAN')).filter(function (r) { return r.ID; }),
     jadual: read_(sheet_('JADUAL_PM')).filter(function (r) { return r.TAHUN; }),
-    staf: staf_(false)
+    staf: staf_(false),
+    stafErr: STAF_ERR
   };
   if (u.peranan === 'pentadbir')
     data.users = read_(sheet_('PENGGUNA')).map(function (r) { return {ID:r.ID, NAMA:r.NAMA, PERANAN:r.PERANAN, AKTIF:r.AKTIF}; });
