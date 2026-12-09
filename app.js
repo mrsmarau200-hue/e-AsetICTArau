@@ -41,7 +41,17 @@ async function sha(s) { var b = await crypto.subtle.digest("SHA-256", new TextEn
 
 /* ---------- API (JSONP, sama seperti e-Kenderaan) ---------- */
 var cbn = 0;
+/* fetch tanpa kuki: elak masalah bila banyak akaun Google log masuk dalam pelayar
+   (JSONP hantar kuki Google dan Apps Script redirect ke /u/1/ lalu gagal). */
 function api(body) {
+  if (API_URL.indexOf("PASTE") === 0) return Promise.reject(new Error("Alamat API belum ditetapkan dalam app.js"));
+  var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 30000);
+  return fetch(API_URL + "?q=" + encodeURIComponent(JSON.stringify(body)), {method: "GET", credentials: "omit", redirect: "follow", cache: "no-store", signal: ctl.signal})
+    .then(function (r) { clearTimeout(t); if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+    .then(function (s) { try { return JSON.parse(s); } catch (e) { throw new Error("jawapan bukan JSON"); } })
+    .catch(function (e) { clearTimeout(t); return apiJsonp(body).catch(function () { throw new Error(e.name === "AbortError" ? "tiada jawapan" : (e.message || "rangkaian")); }); });
+}
+function apiJsonp(body) {
   return new Promise(function (res, rej) {
     if (API_URL.indexOf("PASTE") === 0) return rej(new Error("Alamat API belum ditetapkan dalam app.js"));
     var name = "__cb" + Date.now().toString(36) + (cbn++), sc = document.createElement("script"), done = false;
