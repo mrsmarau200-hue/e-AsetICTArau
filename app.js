@@ -102,7 +102,7 @@ function show(id) { ["vLogin", "vPw", "vApp"].forEach(function (v) { $(v).classL
 function enter() { show("vApp"); go("dash"); load(true).catch(function (e) { toast(e.message); }); }
 function logout(lost) {
   if (TOKEN && !lost) api({action: "logout", token: TOKEN}).catch(function () {});
-  TOKEN = ""; USER = null; VER = ""; try { sessionStorage.removeItem("tok"); } catch (e) {}
+  TOKEN = ""; USER = null; VER = ""; KL.key = null; KL.dec = {}; KL.loaded = false; KL.rows = []; try { sessionStorage.removeItem("tok"); } catch (e) {}
   show("vLogin"); if (lost) toast("Sesi tamat. Sila log masuk semula.");
 }
 $("hout").onclick = $("sout").onclick = function () { logout(false); };
@@ -122,7 +122,7 @@ function kat(a) { return a.KATEGORI || KAT_MAP[String(a.JENIS || "").trim()] || 
 var VIEW = "dash";
 function go(v) {
   VIEW = v;
-  ["dash", "aset", "pm", "ip", "lupus", "lap", "usr"].forEach(function (x) { $("v-" + x).classList.toggle("hide", x !== v); });
+  ["dash", "aset", "pm", "ip", "lupus", "lap", "kl", "usr"].forEach(function (x) { $("v-" + x).classList.toggle("hide", x !== v); });
   Array.from($("nav").children).forEach(function (a) { a.classList.toggle("on", a.dataset.v === v); });
   render();
 }
@@ -131,7 +131,7 @@ document.addEventListener("visibilitychange", function () { if (!document.hidden
 
 function render() {
   if (!USER) return;
-  $("navUsr").classList.toggle("hide", USER.peranan !== "pentadbir");
+  $("navUsr").classList.toggle("hide", USER.peranan !== "pentadbir"); $("navKl").classList.toggle("hide", USER.peranan !== "pentadbir");
   var J = uniq(DB.aset.map(function (a) { return a.JENIS; })), L = uniq(DB.aset.map(function (a) { return a.LOKASI; }));
   var ak = $("ak").value; opts($("ak"), KATS.filter(function (k) { return DB.aset.some(function (a) { return kat(a) === k; }); }), "Semua kategori", 1);
   opts($("aj"), ak ? uniq(DB.aset.filter(function (a) { return kat(a) === $("ak").value; }).map(function (a) { return a.JENIS; })) : J, "Semua jenis", 1); opts($("al"), L, "Semua lokasi", 1); opts($("r1L"), L, "Semua lokasi", 1);
@@ -148,6 +148,7 @@ function render() {
   if (VIEW === "ip") rIP();
   if (VIEW === "lupus") rLupus();
   if (VIEW === "usr") rUsr();
+  if (VIEW === "kl") rKl();
 }
 
 /* ---------- PM helpers ---------- */
@@ -320,6 +321,154 @@ $("iMore").onclick = function () { iLim += 300; rIP(); };
 $("iBody").onclick = function (e) { var tr = e.target.closest("tr[data-id]"); if (tr) openAset(tr.dataset.id); };
 $("iPrn").onclick = function () { doPrint("ipF"); };
 $("iXls").onclick = function () { doXls("ipF"); };
+
+
+/* ---------- peti kata laluan (enkripsi dalam pelayar) ---------- */
+var KL = {key: null, salt: "", check: "", rows: [], dec: {}, loaded: false, t: null, edit: null};
+var KL_ITER = 310000, KL_CHECK = "e-aset-mrsm-arau-ok";
+function b64(u8) { var s = ""; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
+function unb64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+async function klKey(pw, saltB64) {
+  var base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({name: "PBKDF2", salt: unb64(saltB64), iterations: KL_ITER, hash: "SHA-256"}, base, {name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+}
+async function klEnc(key, obj) {
+  var iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({name: "AES-GCM", iv: iv}, key, new TextEncoder().encode(JSON.stringify(obj))));
+  var out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return b64(out);
+}
+async function klDec(key, s) { var u = unb64(s); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: u.slice(0, 12)}, key, u.slice(12)))); }
+function klTouch() { clearTimeout(KL.t); KL.t = setTimeout(function () { klLock(); toast("Peti kata laluan dikunci (tiada aktiviti 10 minit)."); }, 600000); }
+function klLock() { KL.key = null; KL.dec = {}; clearTimeout(KL.t); if (VIEW === "kl") rKl(); }
+async function klFetch() { var j = await call("vault"); KL.salt = j.salt; KL.check = j.check; KL.rows = j.rows || []; KL.loaded = true; }
+async function rKl() {
+  if (!USER || USER.peranan !== "pentadbir") return;
+  if (!KL.loaded) { $("klMsg").textContent = "Memuatkan..."; try { await klFetch(); $("klMsg").textContent = ""; } catch (e) { $("klMsg").textContent = e.message; return; } }
+  var first = !KL.salt;
+  $("klLock").classList.toggle("hide", !!KL.key); $("klBody").classList.toggle("hide", !KL.key);
+  if (!KL.key) {
+    $("klLockT").textContent = first ? "Tetapkan kata laluan induk" : "Buka peti kata laluan";
+    $("klLockP").innerHTML = first ? "Kata laluan induk ini digunakan untuk mengenkrip semua kata laluan dalam pelayar. Ia <b>tidak disimpan di mana-mana</b>. Jika terlupa, semua rekod dalam peti ini <b>tidak boleh dipulihkan</b>. Gunakan sekurang-kurangnya 10 aksara." : "Masukkan kata laluan induk. Semua kata laluan dienkrip dalam pelayar ini. Google Sheet hanya simpan teks yang telah dienkrip.";
+    $("klM2w").classList.toggle("hide", !first); $("klOpen").textContent = first ? "Tetapkan & buka" : "Buka";
+    return;
+  }
+  klTouch();
+  var K = uniq(KL.rows.map(function (r) { return r.KATEGORI; }));
+  opts($("klk"), K, "Semua kategori", 1);
+  $("lKl").innerHTML = K.map(function (x) { return '<option value="' + esc(x) + '">'; }).join("");
+  var q = $("klq").value.trim().toLowerCase(), k = $("klk").value;
+  var R = KL.rows.filter(function (r) { var d = KL.dec[r.ID] || {}; return (!k || r.KATEGORI === k) && (!q || [r.ITEM, r.KATEGORI, r.IP_URL, d.u, d.n].join(" ").toLowerCase().indexOf(q) >= 0); })
+    .sort(function (a, b) { return (String(a.KATEGORI) + a.ITEM).localeCompare(String(b.KATEGORI) + b.ITEM); });
+  $("klCnt").textContent = R.length + " rekod";
+  var lastK = null;
+  $("klT").innerHTML = R.map(function (r) {
+    var d = KL.dec[r.ID] || {}, hd = "";
+    if (r.KATEGORI !== lastK) { lastK = r.KATEGORI; hd = '<tr><td colspan="6" style="background:#f1f5f2;font-weight:700">' + esc(r.KATEGORI || "Lain-lain") + "</td></tr>"; }
+    return hd + '<tr data-id="' + esc(r.ID) + '"><td><b>' + esc(r.ITEM) + "</b>" + (d.err ? '<div class="small" style="color:#c00">Gagal nyahsulit</div>' : "") + "</td><td>" + esc(r.IP_URL) + '</td><td>' + esc(d.u) + (d.u ? ' <button class="b2" data-c="u" style="padding:2px 8px">Salin</button>' : "") +
+      '</td><td><span class="pw" style="font-family:monospace">' + (d.p ? "••••••••" : "") + "</span>" + (d.p ? ' <button class="b2" data-s="1" style="padding:2px 8px">Tunjuk</button> <button class="b2" data-c="p" style="padding:2px 8px">Salin</button>' : "") +
+      '</td><td class="small">' + esc(d.n) + '</td><td><button class="b2" data-e="1" style="padding:2px 8px">Ubah</button></td></tr>';
+  }).join("") || '<tr><td colspan="6" class="small">Tiada rekod.</td></tr>';
+}
+$("klOpen").onclick = async function () {
+  var p1 = $("klM1").value, m = $("klMsg"), btn = this; m.textContent = "";
+  if (!p1) return;
+  btn.disabled = true;
+  try {
+    if (!KL.salt) {
+      if (p1.length < 10) throw new Error("Kata laluan induk sekurang-kurangnya 10 aksara.");
+      if (p1 !== $("klM2").value) throw new Error("Kata laluan induk tidak sama.");
+      var salt = b64(crypto.getRandomValues(new Uint8Array(16))), key = await klKey(p1, salt), check = await klEnc(key, KL_CHECK);
+      await call("vaultInit", {salt: salt, check: check}); KL.salt = salt; KL.check = check; KL.key = key;
+    } else {
+      m.textContent = "Membuka...";
+      var k2 = await klKey(p1, KL.salt);
+      try { if (await klDec(k2, KL.check) !== KL_CHECK) throw 0; } catch (e) { throw new Error("Kata laluan induk salah."); }
+      KL.key = k2;
+    }
+    await klFetch(); await klDecAll();
+    $("klM1").value = ""; $("klM2").value = ""; m.textContent = "";
+  } catch (e) { m.textContent = e.message; }
+  btn.disabled = false; rKl();
+};
+$("klM1").onkeydown = function (e) { if (e.key === "Enter") $("klOpen").click(); };
+async function klDecAll() { KL.dec = {}; for (var i = 0; i < KL.rows.length; i++) { var r = KL.rows[i]; try { KL.dec[r.ID] = await klDec(KL.key, r.DATA); } catch (e) { KL.dec[r.ID] = {err: 1}; } } }
+$("klLockB").onclick = klLock;
+["klq", "klk"].forEach(function (id) { $(id)[id === "klq" ? "oninput" : "onchange"] = rKl; });
+function klPanel(id) { ["klF", "klI", "klR"].forEach(function (x) { $(x).classList.toggle("hide", x !== id); }); }
+function klOpenF(r) {
+  KL.edit = r || null; var d = r ? KL.dec[r.ID] || {} : {};
+  $("klFh").textContent = r ? "Ubah: " + r.ITEM : "Tambah";
+  $("kItem").value = r ? r.ITEM : ""; $("kKat").value = r ? r.KATEGORI : ""; $("kIp").value = r ? r.IP_URL : "";
+  $("kUser").value = d.u || ""; $("kPass").value = d.p || ""; $("kNote").value = d.n || ""; $("kMsg").textContent = "";
+  $("kDel").classList.toggle("hide", !r); klPanel("klF"); $("kItem").focus();
+}
+$("klAdd").onclick = function () { klOpenF(null); };
+$("kCan").onclick = $("kImpCan").onclick = $("kRCan").onclick = function () { klPanel(null); };
+async function klSaveRows(list) {
+  var out = [];
+  for (var i = 0; i < list.length; i += 4) { var j = await call("vaultSave", {rows: list.slice(i, i + 4)}); out = out.concat(j.rows); }
+  return out;
+}
+function klMerge(saved, plain) {
+  saved.forEach(function (r, i) { var ix = KL.rows.findIndex(function (x) { return x.ID === r.ID; }); if (ix >= 0) KL.rows[ix] = r; else KL.rows.push(r); KL.dec[r.ID] = plain[i]; });
+}
+$("kSave").onclick = async function () {
+  if (!KL.key) return;
+  var item = $("kItem").value.trim(); if (!item) { $("kMsg").textContent = "Nama item wajib diisi."; return; }
+  var plain = {u: $("kUser").value, p: $("kPass").value, n: $("kNote").value.trim()};
+  this.disabled = true;
+  try {
+    var row = {ID: KL.edit ? KL.edit.ID : "", ITEM: item, KATEGORI: $("kKat").value.trim(), IP_URL: $("kIp").value.trim(), DATA: await klEnc(KL.key, plain)};
+    klMerge(await klSaveRows([row]), [plain]); klPanel(null); toast("Disimpan."); rKl();
+  } catch (e) { $("kMsg").textContent = e.message; }
+  this.disabled = false;
+};
+$("kDel").onclick = async function () {
+  if (!KL.edit || !confirm("Padam rekod " + KL.edit.ITEM + "?")) return;
+  try { await call("vaultDel", {id: KL.edit.ID}); KL.rows = KL.rows.filter(function (r) { return r.ID !== KL.edit.ID; }); klPanel(null); rKl(); }
+  catch (e) { $("kMsg").textContent = e.message; }
+};
+$("klImp").onclick = function () { $("kImpT").value = ""; $("kImpMsg").textContent = ""; klPanel("klI"); };
+$("kImpGo").onclick = async function () {
+  var lines = $("kImpT").value.split(/\r?\n/).map(function (l) { return l.trim(); }).filter(function (l) { return l && l.charAt(0) !== "#"; });
+  if (!lines.length) return;
+  var m = $("kImpMsg"), rows = [], plain = [], btn = this; btn.disabled = true;
+  try {
+    for (var i = 0; i < lines.length; i++) {
+      var c = lines[i].split(lines[i].indexOf("\t") >= 0 ? "\t" : "|").map(function (x) { return x.trim(); });
+      if (!c[0]) throw new Error("Baris " + (i + 1) + ": item kosong.");
+      var pl = {u: c[3] || "", p: c[4] || "", n: c.slice(5).join(" | ")};
+      rows.push({ITEM: c[0], KATEGORI: c[1] || "", IP_URL: c[2] || "", DATA: await klEnc(KL.key, pl)}); plain.push(pl);
+    }
+    m.textContent = "Menyimpan " + rows.length + " rekod...";
+    klMerge(await klSaveRows(rows), plain); $("kImpT").value = ""; klPanel(null); toast(rows.length + " rekod diimport."); rKl();
+  } catch (e) { m.textContent = e.message; }
+  btn.disabled = false;
+};
+$("klRekey").onclick = function () { $("kR1").value = $("kR2").value = ""; $("kRMsg").textContent = ""; klPanel("klR"); };
+$("kRGo").onclick = async function () {
+  var p1 = $("kR1").value, m = $("kRMsg"), btn = this;
+  if (p1.length < 10) { m.textContent = "Sekurang-kurangnya 10 aksara."; return; }
+  if (p1 !== $("kR2").value) { m.textContent = "Kata laluan induk tidak sama."; return; }
+  if (KL.rows.some(function (r) { return (KL.dec[r.ID] || {}).err; })) { m.textContent = "Ada rekod yang gagal dinyahsulit. Betulkan dulu."; return; }
+  btn.disabled = true;
+  try {
+    var salt = b64(crypto.getRandomValues(new Uint8Array(16))), key = await klKey(p1, salt), st = [];
+    for (var i = 0; i < KL.rows.length; i++) st.push({ID: KL.rows[i].ID, DATA: await klEnc(key, KL.dec[KL.rows[i].ID])});
+    for (var j = 0; j < st.length; j += 4) { m.textContent = "Mengenkrip semula " + Math.min(j + 4, st.length) + "/" + st.length + "..."; await call("vaultStage", {rows: st.slice(j, j + 4)}); }
+    var check = await klEnc(key, KL_CHECK);
+    await call("vaultCommit", {salt: salt, check: check});
+    KL.key = key; KL.salt = salt; KL.check = check; await klFetch(); await klDecAll(); klPanel(null); toast("Kata laluan induk ditukar."); rKl();
+  } catch (e) { m.textContent = e.message; }
+  btn.disabled = false;
+};
+function klCopy(t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast("Disalin. Papan klip dikosongkan dalam 30 saat."); setTimeout(function () { navigator.clipboard.writeText("").catch(function () {}); }, 30000); }, function () { prompt("Salin:", t); }); }
+$("klT").onclick = function (e) {
+  var tr = e.target.closest("tr[data-id]"); if (!tr) return; klTouch();
+  var r = KL.rows.find(function (x) { return x.ID === tr.dataset.id; }), d = KL.dec[r.ID] || {}, b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.c) klCopy(b.dataset.c === "u" ? d.u : d.p);
+  else if (b.dataset.s) { var s = tr.querySelector(".pw"), on = b.textContent === "Tunjuk"; s.textContent = on ? d.p : "••••••••"; b.textContent = on ? "Sorok" : "Tunjuk"; }
+  else if (b.dataset.e) klOpenF(r);
+};
 
 /* ---------- lupus / pulih ---------- */
 var lupusIds = [];
