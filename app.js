@@ -251,7 +251,15 @@ $("fSave").onclick = async function () {
   if (!d.JENIS) { $("fMsg").textContent = "Jenis aset wajib diisi."; return; }
   if (curA) d.ID = curA.ID;
   this.disabled = true; $("fMsg").textContent = "";
-  try { var j = await call("saveAset", {data: d}); await load(true); toast("Aset " + j.id + " disimpan."); openAset(j.id); }
+  try {
+    var j = await call("saveAset", {data: d});
+    if (j.row && j.row.ID) {
+      var ix = DB.aset.findIndex(function (a) { return a.ID === j.row.ID; });
+      if (ix >= 0) DB.aset[ix] = j.row; else DB.aset.push(j.row);
+      if (j.ver) VER = j.ver; render();
+    } else await load(true);
+    toast("Aset " + j.id + " disimpan."); openAset(j.id);
+  }
   catch (e) { $("fMsg").textContent = e.message; }
   this.disabled = false;
 };

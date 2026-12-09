@@ -205,23 +205,25 @@ function saveAset_(u, d) {
   if (d.ID) {
     var r = findRow_(sh, 'ID', d.ID);
     if (!r) return {ok:false, error:'Aset tidak dijumpai (mungkin sudah dilupus)'};
-    setObj_(sh, r, o); log_(u.id, 'kemaskini aset', d.ID, '');
-    bump_(); return {ok:true, id:d.ID};
+    var row = setObj_(sh, r, o); log_(u.id, 'kemaskini aset', d.ID, '');
+    bump_(); return {ok:true, id:d.ID, row:row, ver:ver_()};
   }
   o.ID = nextId_(); if (!o.STATUS) o.STATUS = 'Aktif';
-  appendObj_(sh, o); log_(u.id, 'tambah aset', o.ID, o.JENIS + ' ' + (o.NO_SIRI || ''));
-  bump_(); return {ok:true, id:o.ID};
+  var row2 = appendObj_(sh, o); log_(u.id, 'tambah aset', o.ID, o.JENIS + ' ' + (o.NO_SIRI || ''));
+  bump_(); return {ok:true, id:o.ID, row:row2, ver:ver_()};
 }
 function dupSiri_(siri, selfId) {
   var k = String(siri || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (k.length < 4) return null;
-  var found = null;
-  ['ASET','PELUPUSAN'].forEach(function (n) {
-    read_(sheet_(n)).forEach(function (r) {
-      if (r.ID !== selfId && String(r.NO_SIRI || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === k) found = r.ID;
-    });
-  });
-  return found;
+  var names = ['ASET','PELUPUSAN'];
+  for (var n = 0; n < names.length; n++) {
+    var sh = sheet_(names[n]), lr = sh.getLastRow(); if (lr < 2) continue;
+    var h = header_(sh), ci = h.indexOf('ID'), cs = h.indexOf('NO_SIRI'); if (ci < 0 || cs < 0) continue;
+    var ids = sh.getRange(2, ci + 1, lr - 1, 1).getValues(), sr = sh.getRange(2, cs + 1, lr - 1, 1).getValues();
+    for (var i = 0; i < sr.length; i++)
+      if (String(ids[i][0]) !== String(selfId || '') && String(sr[i][0] || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === k) return ids[i][0];
+  }
+  return null;
 }
 function lupus_(u, q) {
   var ids = q.ids || [q.id];
@@ -308,6 +310,8 @@ function locked_(fn) {
   try { return fn(); } finally { l.releaseLock(); }
 }
 function bump_() { var p = PropertiesService.getScriptProperties(); p.setProperty('ver', String(Number(p.getProperty('ver') || 0) + 1)); }
+function ver_() { return PropertiesService.getScriptProperties().getProperty('ver') || '0'; }
+function objOut_(h, v) { var o = {}; h.forEach(function (k, i) { if (k) { var x = out_(k, v[i]); o[k] = typeof x === 'string' && x.charAt(0) === "'" ? x.slice(1) : x; } }); return o; }
 function sheet_(n) {
   var sh = SpreadsheetApp.getActive().getSheetByName(n);
   if (!sh) throw new Error('Tab ' + n + ' tiada. Jalankan setup().');
@@ -339,13 +343,15 @@ function findRow_(sh, col, val) {
   return 0;
 }
 function appendObj_(sh, o) {
-  var h = header_(sh);
-  sh.appendRow(h.map(function (k) { return k in o ? o[k] : ''; }));
+  var h = header_(sh), v = h.map(function (k) { return k in o ? o[k] : ''; });
+  sh.appendRow(v);
+  return objOut_(h, v);
 }
 function setObj_(sh, r, o) {
   var h = header_(sh), row = sh.getRange(r, 1, 1, h.length), v = row.getValues()[0];
   h.forEach(function (k, i) { if (k in o) v[i] = o[k]; });
   row.setValues([v]);
+  return objOut_(h, v);
 }
 function clean_(k, v) {
   if (DATE_COLS[k]) return parseD_(v) || '';
