@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://script.google.com https://script.googleusercontent.com https://cdnjs.cloudflare.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<script>if(window.top!==window.self){document.documentElement.style.display="none";try{window.top.location=window.self.location}catch(e){}}</script>
+<title>e-Aset ICT MRSM Arau</title>
+<link rel="icon" href="favicon.png">
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--tx:#1d2a22;--mut:#5f6f65;--bd:#dfe4dc;--ac:#1f6b4a;--act:#fff;--red:#b3261e;--redbg:#fbe9e7;--grn:#1f6b4a;--grnbg:#e3f3ea;--amb:#b45309;--ambbg:#fef3c7;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#141a16;--card:#1d2620;--tx:#e8efe9;--mut:#9fb0a5;--bd:#2f3c34;--ac:#5fc08f;--act:#10281b;--red:#ff8a80;--redbg:#3a1f1d;--grn:#7fd6a5;--grnbg:#1a3326;--amb:#fbbf24;--ambbg:#3a2e12;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 18px;max-width:1280px;margin:auto}
+h1{font-size:20px;margin:0}h1+p{margin:2px 0 0;color:var(--mut);font-size:13px}
+.hlogo{height:58px;width:auto}
+.hbtn{flex-shrink:0;padding:8px 16px;border:0;border-radius:10px;background:var(--ac);color:var(--act);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+main{max-width:1280px;margin:auto;padding:0 18px 30px}
+h2{font-size:16px;margin:0 0 8px}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 3px}
+input,select,textarea{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.btn{margin-top:14px;padding:11px 16px;border:0;border-radius:10px;background:var(--ac);color:var(--act);font:inherit;font-weight:700;cursor:pointer}
+.btn.w{width:100%}
+.b2{padding:8px 14px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.b2.red{color:var(--red);border-color:var(--red)}.b2.sm{padding:4px 10px;font-size:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row3{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.msg{margin-top:10px;font-size:13px;color:var(--red)}.ok{color:var(--grn)}
+.small{font-size:13px;color:var(--mut)}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600;white-space:nowrap;position:sticky;top:0;background:var(--card)}
+tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
+.tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+.t-ok{background:var(--grnbg);color:var(--grn)}.t-bad{background:var(--redbg);color:var(--red)}.t-amb{background:var(--ambbg);color:var(--amb)}.t-mut{background:var(--bd);color:var(--mut)}
+.hide{display:none!important}
+.dash{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
+.side{position:sticky;top:8px;background:linear-gradient(180deg,#14573b,#0d3b28);color:#e9f5ee;border-radius:18px;padding:16px 12px;display:flex;flex-direction:column;gap:14px;min-height:480px}
+.brand{display:flex;gap:10px;align-items:center;padding:0 6px}.brand b{display:block}.brand small{opacity:.7;font-size:12px}
+.slogo{height:40px;width:auto;background:rgba(255,255,255,.92);border-radius:10px;padding:4px 6px}
+.sl,.sf{display:flex;flex-direction:column;gap:3px}
+.sl a,.sf a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#e9f5ee;cursor:pointer;font-weight:600;font-size:14px;text-decoration:none}
+.sl a:hover,.sf a:hover{background:rgba(255,255,255,.12)}.sl a.on{background:#fff;color:#14573b}
+.sl i{margin-left:auto;background:#f5b335;color:#3a2a00;border-radius:99px;font-style:normal;font-size:11px;padding:1px 8px}
+.sf{margin-top:auto;border-top:1px solid rgba(255,255,255,.18);padding-top:10px}
+.dt{font-size:20px;margin:2px 0 12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
+.st{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px 14px 14px 18px;position:relative;overflow:hidden}
+.st:before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c,var(--ac))}
+.st b{display:block;font-size:28px;line-height:1.1}.st span{color:var(--mut);font-size:13px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.hb{margin:8px 0}.hb .t{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:3px}
+.hb .tr{height:9px;background:var(--bd);border-radius:99px;overflow:hidden}.hb .tr i{display:block;height:100%;background:linear-gradient(90deg,var(--ac),#8fd3b0);border-radius:99px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}.bar>div{flex:1;min-width:140px}.bar>button{flex:none}
+.ckl{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px}.ckl label{display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--tx);font-size:14px}.ckl input{width:auto;margin:0}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;z-index:50;padding:16px;overflow:auto}
+.dlg>div{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;max-width:760px;width:100%;margin:auto}
+.dlg .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.x{border:0;background:none;color:var(--tx);font-size:22px;cursor:pointer;line-height:1}
+.toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:420px;margin:auto;background:var(--tx);color:var(--bg);padding:10px 14px;border-radius:10px;z-index:80;font-size:14px}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:2px 10px;font-size:14px}.kv b{color:var(--mut);font-weight:600;font-size:13px}
+.more{margin-top:10px;text-align:center}
+.lpw{max-width:400px;margin:30px auto}
+.credit{text-align:center;font-size:11px;color:#8a978f;padding:14px 10px}
+#pv{position:fixed;inset:0;background:#888;z-index:70;overflow:auto;padding:0 0 30px}
+#pv .tb{position:sticky;top:0;display:flex;gap:8px;justify-content:center;padding:10px;background:#333;z-index:2}
+.paper{background:#fff;color:#000;max-width:1060px;margin:16px auto;padding:24px 28px;font:11px/1.35 Arial,Helvetica,sans-serif}
+.paper .kp{display:flex;gap:12px;align-items:center;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:10px}
+.paper .kp img{height:56px}.paper .kp b{font-size:14px;display:block}
+.paper .tt{text-align:center;font-weight:700;font-size:14px;margin:6px 0 2px}.paper .sub{text-align:center;margin-bottom:8px}
+.paper table{border-collapse:collapse;width:100%;font-size:10.5px}.paper th,.paper td{border:1px solid #000;padding:3px 5px;color:#000;background:#fff;position:static}
+.paper th{background:#e8e8e8;text-align:center}.paper h3{font-size:12px;margin:12px 0 4px}
+.paper .sg{display:flex;justify-content:space-between;margin-top:40px;page-break-inside:avoid}.paper .sg div{width:40%}.paper .sg span{display:block;border-bottom:1px dotted #000;height:40px;margin-bottom:4px}
+.paper tr{page-break-inside:avoid}.paper .ft{margin-top:10px;font-size:9px;color:#555}
+@media print{body>*:not(#pv){display:none!important}#pv{position:static;background:#fff;padding:0;overflow:visible}#pv .tb{display:none}.paper{margin:0;max-width:none;padding:0}@page{size:A4 landscape;margin:10mm}}
+@media(max-width:900px){.dash{grid-template-columns:minmax(0,1fr)}.side{position:static;min-height:0;padding:10px}.sl{flex-direction:row;flex-wrap:wrap}.sl a{padding:7px 10px;font-size:13px}.sf{flex-direction:row;margin-top:0}.brand{display:none}.row{grid-template-columns:1fr}.kv{grid-template-columns:120px 1fr}header{padding:10px 12px}main{padding:0 10px 30px}.hlogo{height:44px}}
+</style>
+</head>
+<body>
+<header><div style="display:flex;gap:12px;align-items:center"><img src="logo.png" alt="MRSM" class="hlogo"><div><h1>e-Aset ICT MRSM Arau</h1><p>Sistem Inventori &amp; Senggaraan Aset ICT</p></div></div><button id="hout" class="hbtn hide">Log Keluar</button></header>
+<main>
+<section id="vLogin" class="hide"><div class="card lpw"><h2>Log Masuk</h2><label>ID pengguna</label><input id="lid" autocomplete="username"><label>Kata laluan</label><input id="lpw" type="password" autocomplete="current-password"><button class="btn w" id="lgo">Log Masuk</button><div class="msg" id="lerr"></div></div></section>
+<section id="vPw" class="hide"><div class="card lpw"><h2>Tukar Kata Laluan</h2><p class="small">Sila tetapkan kata laluan baharu sebelum meneruskan. Sekurang-kurangnya 10 aksara, ada huruf besar, huruf kecil dan nombor.</p><label>Kata laluan baharu</label><input id="np1" type="password" autocomplete="new-password"><label>Ulang kata laluan baharu</label><input id="np2" type="password" autocomplete="new-password"><button class="btn w" id="npok">Simpan &amp; Masuk</button><div class="msg" id="nperr"></div></div></section>
+<section id="vApp" class="hide"><div class="dash">
+ <aside class="side"><div class="brand"><img src="logo.png" alt="MRSM" class="slogo"><div><b>MRSM Arau</b><small>Unit ICT</small></div></div>
+  <nav class="sl" id="nav"><a data-v="dash">&#128202; Papan Pemuka</a><a data-v="aset">&#128187; Senarai Aset</a><a data-v="pm">&#128295; Senggaraan (PM)</a><a data-v="lupus">&#128465; Pelupusan</a><a data-v="lap">&#128424; Laporan</a><a data-v="usr" id="navUsr" class="hide">&#128100; Pengguna</a></nav>
+  <div class="sf"><a id="sout">&#128682; Log Keluar</a></div></aside>
+ <div style="min-width:0">
+  <!-- PAPAN PEMUKA -->
+  <div id="v-dash"><h2 class="dt" id="wel"></h2><div class="stats" id="stats"></div>
+   <div class="card"><h2 id="kitT">Kitaran PM semasa</h2><div id="kitB"></div></div>
+   <div class="grid2"><div class="card"><h2>Aset aktif ikut jenis</h2><div id="byJ"></div></div><div class="card"><h2>Lokasi paling banyak aset</h2><div id="byL"></div></div></div>
+   <div class="card"><h2>Jaminan tamat dalam 90 hari</h2><div id="warr" class="small"></div></div></div>
+  <!-- SENARAI ASET -->
+  <div id="v-aset" class="hide"><h2 class="dt">Senarai Aset</h2>
+   <div class="card"><div class="bar"><div style="flex:2;min-width:200px"><label>Carian (no siri, no harta, model, lokasi, pengguna)</label><input id="aq" placeholder="Taip untuk cari..."></div>
+    <div><label>Jenis</label><select id="aj"></select></div><div><label>Lokasi</label><select id="al"></select></div><div><label>Status</label><select id="as"><option value="">Semua</option><option>Aktif</option><option>Rosak</option></select></div></div>
+    <div class="bar" style="margin:0"><button class="btn" style="margin:0" id="aAdd">+ Tambah Aset</button><button class="b2" id="aXls">Eksport Excel</button><button class="b2" id="aPrn">Cetak senarai</button><span class="small" id="aCnt" style="margin-left:auto"></span></div></div>
+   <div class="card wrap"><table><thead><tr><th>ID</th><th>Jenis</th><th>Jenama &amp; Model</th><th>No Siri</th><th>No Harta</th><th>Lokasi / Pengguna</th><th>PM terakhir</th><th>Status</th></tr></thead><tbody id="aBody"></tbody></table><div class="more"><button class="b2 hide" id="aMore">Tunjuk lagi</button></div></div></div>
+  <!-- PM -->
+  <div id="v-pm" class="hide"><h2 class="dt">Senggaraan Pencegahan (PM)</h2>
+   <div class="card"><h2>Rekod PM ikut bilik</h2><p class="small" style="margin-top:0">Pilih lokasi, tanda aset yang sudah di-PM, isi semakan sekali dan simpan. Keputusan dan catatan boleh diubah untuk setiap aset.</p>
+    <div class="row3"><div><label>Lokasi</label><select id="pL"></select></div><div><label>Tarikh</label><input type="date" id="pD"></div><div><label>Jenis kerja</label><select id="pJ"><option>PM</option><option>Pembaikan</option></select></div><div><label>Juruteknik / pembekal</label><input id="pT"></div></div>
+    <div id="pCk"></div>
+    <div class="wrap" style="margin-top:10px"><table><thead><tr><th><input type="checkbox" id="pAll" style="width:auto"></th><th>Aset</th><th>Kitaran ini</th><th>Keputusan</th><th>Tindakan / catatan</th></tr></thead><tbody id="pBody"></tbody></table></div>
+    <button class="btn" id="pSave">Simpan rekod PM</button><div class="msg" id="pMsg"></div></div>
+   <div class="card"><div class="bar" style="margin:0"><div><h2 style="margin:0">Jadual PM tahunan (SKT)</h2></div><div style="flex:none;min-width:110px"><label>Tahun</label><select id="jY"></select></div></div>
+    <p class="small">Isi lokasi yang dirancang untuk setiap kitaran. Lebih dari satu lokasi, pisahkan dengan tanda koma.</p><div id="jBody"></div><button class="btn" id="jSave">Simpan jadual</button><div class="msg" id="jMsg"></div></div>
+   <div class="card"><div class="bar"><div><h2 style="margin:0">Rekod senggaraan</h2></div><div style="flex:none;min-width:110px"><label>Tahun</label><select id="rY"></select></div><div style="flex:none;min-width:140px"><label>Kitaran</label><select id="rK"></select></div></div>
+    <div class="wrap"><table><thead><tr><th>Tarikh</th><th>Aset</th><th>Lokasi</th><th>Kerja</th><th>Keputusan</th><th>Tindakan / catatan</th><th></th></tr></thead><tbody id="rBody"></tbody></table></div></div></div>
+  <!-- PELUPUSAN -->
+  <div id="v-lupus" class="hide"><h2 class="dt">Pelupusan</h2>
+   <div class="card"><div class="bar"><div style="flex:2"><label>Carian</label><input id="lq" placeholder="No siri, model, sebab, no rujukan..."></div><div><label>Tahun lupus</label><select id="ly"></select></div></div>
+    <div class="bar" style="margin:0"><button class="b2" id="lXls">Eksport Excel</button><button class="b2" id="lPrn">Cetak senarai</button><span class="small" id="lCnt" style="margin-left:auto"></span></div></div>
+   <div class="card wrap"><table><thead><tr><th>ID</th><th>Jenis</th><th>Jenama &amp; Model</th><th>No Siri</th><th>No Harta</th><th>Tarikh lupus</th><th>Sebab</th><th>No rujukan</th><th></th></tr></thead><tbody id="lBody"></tbody></table></div></div>
+  <!-- LAPORAN -->
+  <div id="v-lap" class="hide"><h2 class="dt">Laporan</h2><div class="grid2">
+   <div class="card"><h2>Senarai aset ikut lokasi</h2><label>Lokasi</label><select id="r1L"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="aset">Cetak</button><button class="b2" data-x="aset">Excel</button></div></div>
+   <div class="card"><h2>Ringkasan aset</h2><p class="small">Bilangan aset ikut jenis dan status, dan nilai perolehan.</p><div class="bar"><button class="btn" style="margin:0" data-r="ring">Cetak</button><button class="b2" data-x="ring">Excel</button></div></div>
+   <div class="card"><h2>Laporan PM kitaran</h2><div class="row"><div><label>Tahun</label><select id="r3Y"></select></div><div><label>Kitaran</label><select id="r3K"></select></div></div><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="pm">Cetak</button><button class="b2" data-x="pm">Excel</button></div></div>
+   <div class="card"><h2>Laporan PM tahunan (SKT)</h2><label>Tahun</label><select id="r4Y"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="skt">Cetak</button><button class="b2" data-x="skt">Excel</button></div></div>
+   <div class="card"><h2>Aset belum PM</h2><p class="small">Aset aktif yang belum ada rekod PM pada tahun dipilih.</p><label>Tahun</label><select id="r5Y"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="belum">Cetak</button><button class="b2" data-x="belum">Excel</button></div></div>
+   <div class="card"><h2>Senarai pelupusan</h2><label>Tahun lupus</label><select id="r6Y"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="lupus">Cetak</button><button class="b2" data-x="lupus">Excel</button></div></div>
+  </div></div>
+  <!-- PENGGUNA -->
+  <div id="v-usr" class="hide"><h2 class="dt">Pengguna</h2>
+   <div class="card wrap"><table><thead><tr><th>ID</th><th>Nama</th><th>Peranan</th><th>Status</th><th></th></tr></thead><tbody id="uBody"></tbody></table></div>
+   <div class="card"><h2 id="uHd">Tambah Pengguna</h2><div class="row"><div><label>ID log masuk</label><input id="uId" autocomplete="off"></div><div><label>Nama</label><input id="uNm"></div></div>
+    <div class="row"><div><label>Peranan</label><select id="uRl"><option value="pentadbir">Pentadbir (akses penuh + urus pengguna)</option><option value="pengguna" selected>Pengguna (urus aset &amp; PM)</option></select></div><div><label>Kata laluan sementara</label><input id="uPw" type="password" autocomplete="new-password" placeholder="Kosongkan jika tidak tukar"></div></div>
+    <p class="small">Pengguna wajib tukar kata laluan sementara semasa log masuk pertama.</p><button class="btn" id="uSave">Simpan</button> <button class="b2 hide" id="uCan">Batal</button><div class="msg" id="uMsg"></div></div></div>
+ </div></div></section>
+</main>
+<div class="credit">e-Aset ICT &middot; Unit ICT MRSM Arau</div>
+
+<!-- dialog aset -->
+<div class="dlg hide" id="dA"><div><div class="hd"><h2 id="dAh" style="margin:0">Aset</h2><button class="x" data-close="dA">&times;</button></div>
+ <div id="dAv"></div>
+ <div id="dAf"><div class="row"><div><label>Jenis *</label><input id="fJENIS" list="lJ"></div><div><label>Jenama &amp; model</label><input id="fJENAMA_MODEL"></div></div>
+  <div class="row"><div><label>No siri</label><input id="fNO_SIRI"></div><div><label>No harta / no pendaftaran</label><input id="fNO_HARTA"></div></div>
+  <div class="row"><div><label>Model monitor</label><input id="fMODEL_MONITOR"></div><div><label>No siri monitor</label><input id="fNO_SIRI_MONITOR"></div></div>
+  <div class="row"><div><label>Lokasi</label><input id="fLOKASI" list="lL"></div><div><label>Pengguna</label><input id="fPENGGUNA"></div></div>
+  <div class="row"><div><label>Perolehan</label><select id="fPEROLEHAN"><option>Beli</option><option>Sewa</option><option>Sumbangan</option></select></div><div><label>No tender / rujukan perolehan</label><input id="fRUJUKAN_PEROLEHAN"></div></div>
+  <div class="row"><div><label>Tarikh beli</label><input type="date" id="fTARIKH_BELI"></div><div><label>Tamat jaminan</label><input type="date" id="fTAMAT_JAMINAN"></div></div>
+  <div class="row"><div><label>Harga (RM)</label><input id="fHARGA" inputmode="decimal"></div><div><label>Pembekal</label><input id="fPEMBEKAL"></div></div>
+  <div class="row"><div><label>Status</label><select id="fSTATUS"><option>Aktif</option><option>Rosak</option></select></div><div></div></div>
+  <label>Catatan</label><textarea id="fCATATAN" rows="2"></textarea>
+  <div class="bar" style="margin-top:14px"><button class="btn" style="margin:0" id="fSave">Simpan</button><button class="b2 hide" id="fPM">Rekod senggaraan</button><button class="b2 red hide" id="fLupus">Isytihar lupus</button></div><div class="msg" id="fMsg"></div></div>
+ <div id="dAh2" class="hide"><h2 style="margin-top:16px">Sejarah senggaraan</h2><div class="wrap"><table><thead><tr><th>Tarikh</th><th>Kerja</th><th>Keputusan</th><th>Semakan</th><th>Tindakan / catatan</th><th>Kos</th></tr></thead><tbody id="dAhist"></tbody></table></div></div>
+</div></div>
+<datalist id="lJ"></datalist><datalist id="lL"></datalist>
+
+<!-- dialog lupus -->
+<div class="dlg hide" id="dL"><div style="max-width:440px"><div class="hd"><h2 style="margin:0">Isytihar Lupus</h2><button class="x" data-close="dL">&times;</button></div>
+ <p class="small" id="dLi"></p><label>Tarikh lupus *</label><input type="date" id="lT"><label>Sebab *</label><select id="lS"><option>Rosak tidak boleh dibaiki</option><option>Usang / tidak ekonomi dibaiki</option><option>Hilang</option><option>Tamat sewa</option><option>Dipindah ke pusat lain</option><option>Lain-lain</option></select><input id="lS2" class="hide" placeholder="Nyatakan sebab" style="margin-top:6px"><label>No rujukan (surat / mesyuarat)</label><input id="lR">
+ <p class="small">Rekod tidak dipadam. Aset dipindah ke senarai Pelupusan dan boleh dipulihkan.</p><button class="btn w" id="lOk" style="background:var(--red)">Sahkan lupus</button><div class="msg" id="lMsg"></div></div></div>
+
+<!-- dialog PM satu aset -->
+<div class="dlg hide" id="dP"><div style="max-width:560px"><div class="hd"><h2 style="margin:0">Rekod Senggaraan</h2><button class="x" data-close="dP">&times;</button></div>
+ <p class="small" id="dPi"></p><div class="row"><div><label>Tarikh</label><input type="date" id="sD"></div><div><label>Jenis kerja</label><select id="sJ"><option>PM</option><option>Pembaikan</option></select></div></div>
+ <div id="sCk"></div><div class="row"><div><label>Keputusan</label><select id="sK"><option>Baik</option><option>Ada masalah</option><option>Rosak</option></select></div><div><label>Status aset selepas ini</label><select id="sS"><option>Aktif</option><option>Rosak</option></select></div></div>
+ <label>Tindakan diambil</label><textarea id="sTd" rows="2"></textarea><div class="row"><div><label>Kos (RM)</label><input id="sKo" inputmode="decimal"></div><div><label>Juruteknik / pembekal</label><input id="sJt"></div></div><label>Catatan</label><input id="sC">
+ <button class="btn w" id="sOk">Simpan</button><div class="msg" id="sMsg"></div></div></div>
+
+<div id="pv" class="hide"><div class="tb"><button class="hbtn" id="pvP">Cetak / Simpan PDF</button><button class="b2" id="pvX">Tutup</button></div><div id="pvB"></div></div>
+<div class="toast hide" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

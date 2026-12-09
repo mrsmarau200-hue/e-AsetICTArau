@@ -1,0 +1,323 @@
+/**
+ * e-Aset ICT MRSM Arau - backend Google Apps Script
+ * Pasang: Extensions > Apps Script dalam Google Sheet data aset, tampal fail ini,
+ * jalankan setup() sekali, kemudian Deploy > New deployment > Web app
+ * (Execute as: Me, Who has access: Anyone). Salin URL /exec ke API_URL dalam index.html.
+ */
+var SALT_APP = 'mrsm-arau-aset';
+var TOKEN_HOURS = 6;
+var TZ = 'Asia/Kuala_Lumpur';
+
+var COLS = {
+  ASET: ['ID','NO_HARTA','NO_SIRI','JENIS','JENAMA_MODEL','MODEL_MONITOR','NO_SIRI_MONITOR','LOKASI','PENGGUNA','PEROLEHAN',
+         'RUJUKAN_PEROLEHAN','TARIKH_BELI','TAMAT_JAMINAN','HARGA','PEMBEKAL','STATUS','CATATAN','TARIKH_KEMASKINI','DIKEMASKINI_OLEH'],
+  SENGGARAAN: ['ID','ID_ASET','NO_SIRI','JENIS_ASET','LOKASI','TARIKH','JENIS_KERJA','TAHUN','KITARAN','SEMAKAN','KEPUTUSAN',
+         'TINDAKAN','KOS','JURUTEKNIK','CATATAN','DIREKOD_OLEH','DIREKOD_PADA'],
+  JADUAL_PM: ['TAHUN','KITARAN','BULAN','LOKASI','CATATAN'],
+  PENGGUNA: ['ID','NAMA','PERANAN','SALT','HASH','AKTIF','MUST_CHANGE'],
+  LOG: ['MASA','PENGGUNA','TINDAKAN','ID','BUTIRAN']
+};
+COLS.PELUPUSAN = COLS.ASET.concat(['TARIKH_LUPUS','SEBAB_LUPUS','NO_RUJUKAN_LUPUS','DILUPUS_OLEH']);
+var DATE_COLS = {TARIKH_BELI:1,TAMAT_JAMINAN:1,TARIKH_KEMASKINI:1,TARIKH:1,TARIKH_LUPUS:1};
+var ASET_EDIT = ['NO_HARTA','NO_SIRI','JENIS','JENAMA_MODEL','MODEL_MONITOR','NO_SIRI_MONITOR','LOKASI','PENGGUNA','PEROLEHAN',
+                 'RUJUKAN_PEROLEHAN','TARIKH_BELI','TAMAT_JAMINAN','HARGA','PEMBEKAL','STATUS','CATATAN'];
+
+/* ---------- setup ---------- */
+function setup() {
+  var ss = SpreadsheetApp.getActive();
+  Object.keys(COLS).forEach(function (n) {
+    var sh = ss.getSheetByName(n);
+    if (!sh) { sh = ss.insertSheet(n); sh.getRange(1, 1, 1, COLS[n].length).setValues([COLS[n]]).setFontWeight('bold'); sh.setFrozenRows(1); }
+    else {
+      var h = header_(sh);
+      COLS[n].forEach(function (c) { if (h.indexOf(c) < 0) { sh.getRange(1, sh.getLastColumn() + 1).setValue(c).setFontWeight('bold'); h.push(c); } });
+    }
+  });
+  var u = ss.getSheetByName('PENGGUNA');
+  if (u.getLastRow() < 2) {
+    var salt = Utilities.getUuid();
+    var h = sha_(SALT_APP + ':admin:' + 'Aset#Arau2026!');
+    appendObj_(u, {ID:'admin', NAMA:'Pentadbir', PERANAN:'pentadbir', SALT:salt, HASH:sha_(salt + h), AKTIF:'Y', MUST_CHANGE:'Y'});
+    Logger.log('Pengguna awal: ID admin, kata laluan sementara Aset#Arau2026! (wajib tukar semasa log masuk pertama)');
+  }
+  var j = ss.getSheetByName('JADUAL_PM');
+  if (j.getLastRow() < 2) {
+    var y = new Date().getFullYear(), B = ['Jan - Feb','Mac - Apr','Mei - Jun','Jul - Ogos','Sep - Okt','Nov - Dis'];
+    for (var k = 1; k <= 6; k++) appendObj_(j, {TAHUN:y, KITARAN:k, BULAN:B[k-1], LOKASI:'', CATATAN:''});
+  }
+  bump_();
+}
+
+/* ---------- entry ---------- */
+function doGet(e) {
+  var cb = (e.parameter.cb || '');
+  var out;
+  try {
+    var q = JSON.parse(e.parameter.q || '{}');
+    out = route_(q);
+  } catch (err) {
+    out = {ok:false, error:'server', msg:String(err && err.message || err)};
+  }
+  var body = JSON.stringify(out);
+  if (/^__cb[A-Za-z0-9_]{1,40}$/.test(cb))
+    return ContentService.createTextOutput(cb + '(' + body + ')').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);
+}
+
+function route_(q) {
+  if (q.action === 'login') return login_(q);
+  var u = auth_(q.token);
+  if (!u) return {ok:false, error:'auth'};
+  if (q.action === 'chpw') return chpw_(u, q);
+  if (u.mustChange) return {ok:false, error:'mustchange'};
+  switch (q.action) {
+    case 'all': return all_(u, q);
+    case 'saveAset': return locked_(function () { return saveAset_(u, q.data); });
+    case 'lupus': return locked_(function () { return lupus_(u, q); });
+    case 'pulih': return locked_(function () { return pulih_(u, q); });
+    case 'savePM': return locked_(function () { return savePM_(u, q); });
+    case 'delPM': return locked_(function () { return delPM_(u, q); });
+    case 'saveJadual': return locked_(function () { return saveJadual_(u, q); });
+    case 'saveUser': return admin_(u) || locked_(function () { return saveUser_(u, q); });
+    case 'logout': CacheService.getScriptCache().remove('t_' + q.token); return {ok:true};
+  }
+  return {ok:false, error:'bad'};
+}
+
+/* ---------- auth ---------- */
+function login_(q) {
+  var id = String(q.id || '').toLowerCase().trim(), h = String(q.h || '');
+  if (!/^[a-z0-9._-]{1,30}$/.test(id) || !/^[0-9a-f]{64}$/.test(h)) return {ok:false, error:'bad'};
+  var c = CacheService.getScriptCache(), fk = 'f_' + id, f = Number(c.get(fk) || 0);
+  if (f >= 5) return {ok:false, error:'locked'};
+  var sh = sheet_('PENGGUNA'), rows = read_(sh), u = null;
+  for (var i = 0; i < rows.length; i++) if (String(rows[i].ID).toLowerCase() === id) u = rows[i];
+  if (!u || u.AKTIF !== 'Y' || sha_(u.SALT + h) !== u.HASH) { c.put(fk, String(f + 1), 600); return {ok:false, error:'login'}; }
+  c.remove(fk);
+  var tok = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  var user = {id:id, nama:u.NAMA, peranan:u.PERANAN, mustChange:u.MUST_CHANGE === 'Y'};
+  c.put('t_' + tok, JSON.stringify(user), TOKEN_HOURS * 3600);
+  log_(id, 'login', '', '');
+  return {ok:true, token:tok, user:user};
+}
+function auth_(tok) {
+  if (!tok || !/^[0-9a-f]{64}$/.test(tok)) return null;
+  var v = CacheService.getScriptCache().get('t_' + tok);
+  if (!v) return null;
+  var u = JSON.parse(v); u.token = tok; return u;
+}
+function chpw_(u, q) {
+  if (!/^[0-9a-f]{64}$/.test(String(q.h || ''))) return {ok:false, error:'bad'};
+  return locked_(function () {
+    var sh = sheet_('PENGGUNA'), r = findRow_(sh, 'ID', u.id);
+    if (!r) return {ok:false, error:'auth'};
+    var salt = Utilities.getUuid();
+    setObj_(sh, r, {SALT:salt, HASH:sha_(salt + q.h), MUST_CHANGE:''});
+    u.mustChange = false; var tok = u.token; delete u.token;
+    CacheService.getScriptCache().put('t_' + tok, JSON.stringify(u), TOKEN_HOURS * 3600);
+    log_(u.id, 'tukar kata laluan', u.id, '');
+    return {ok:true, user:u};
+  });
+}
+function admin_(u) { return u.peranan === 'pentadbir' ? null : {ok:false, error:'denied'}; }
+
+/* ---------- read ---------- */
+function all_(u, q) {
+  var ver = PropertiesService.getScriptProperties().getProperty('ver') || '0';
+  if (q.ver && q.ver === ver) return {ok:true, same:true, ver:ver};
+  var data = {
+    aset: read_(sheet_('ASET')).filter(function (r) { return r.ID; }),
+    lupus: read_(sheet_('PELUPUSAN')).filter(function (r) { return r.ID; }),
+    pm: read_(sheet_('SENGGARAAN')).filter(function (r) { return r.ID; }),
+    jadual: read_(sheet_('JADUAL_PM')).filter(function (r) { return r.TAHUN; })
+  };
+  if (u.peranan === 'pentadbir')
+    data.users = read_(sheet_('PENGGUNA')).map(function (r) { return {ID:r.ID, NAMA:r.NAMA, PERANAN:r.PERANAN, AKTIF:r.AKTIF}; });
+  return {ok:true, ver:ver, user:{id:u.id, nama:u.nama, peranan:u.peranan}, data:data};
+}
+
+/* ---------- aset ---------- */
+function nextId_() {
+  var max = 0;
+  ['ASET','PELUPUSAN'].forEach(function (n) {
+    var sh = sheet_(n), h = header_(sh), c = h.indexOf('ID');
+    if (sh.getLastRow() < 2) return;
+    sh.getRange(2, c + 1, sh.getLastRow() - 1, 1).getValues().forEach(function (v) {
+      var m = /^A(\d+)$/.exec(String(v[0])); if (m) max = Math.max(max, Number(m[1]));
+    });
+  });
+  return 'A' + ('0000' + (max + 1)).slice(-4);
+}
+function saveAset_(u, d) {
+  if (!d) return {ok:false, error:'bad'};
+  var o = {};
+  ASET_EDIT.forEach(function (k) { if (k in d) o[k] = clean_(k, d[k]); });
+  if (!o.JENIS && !d.ID) return {ok:false, error:'Jenis aset wajib diisi'};
+  var sh = sheet_('ASET');
+  var dup = dupSiri_(o.NO_SIRI, d.ID);
+  if (dup) return {ok:false, error:'No siri ' + o.NO_SIRI + ' sudah ada pada aset ' + dup};
+  o.TARIKH_KEMASKINI = new Date(); o.DIKEMASKINI_OLEH = u.nama || u.id;
+  if (d.ID) {
+    var r = findRow_(sh, 'ID', d.ID);
+    if (!r) return {ok:false, error:'Aset tidak dijumpai (mungkin sudah dilupus)'};
+    setObj_(sh, r, o); log_(u.id, 'kemaskini aset', d.ID, '');
+    bump_(); return {ok:true, id:d.ID};
+  }
+  o.ID = nextId_(); if (!o.STATUS) o.STATUS = 'Aktif';
+  appendObj_(sh, o); log_(u.id, 'tambah aset', o.ID, o.JENIS + ' ' + (o.NO_SIRI || ''));
+  bump_(); return {ok:true, id:o.ID};
+}
+function dupSiri_(siri, selfId) {
+  var k = String(siri || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (k.length < 4) return null;
+  var found = null;
+  ['ASET','PELUPUSAN'].forEach(function (n) {
+    read_(sheet_(n)).forEach(function (r) {
+      if (r.ID !== selfId && String(r.NO_SIRI || '').toUpperCase().replace(/[^A-Z0-9]/g, '') === k) found = r.ID;
+    });
+  });
+  return found;
+}
+function lupus_(u, q) {
+  var ids = q.ids || [q.id];
+  if (!q.tarikh || !q.sebab) return {ok:false, error:'Tarikh dan sebab lupus wajib diisi'};
+  var a = sheet_('ASET'), p = sheet_('PELUPUSAN'), done = [];
+  ids.forEach(function (id) {
+    var r = findRow_(a, 'ID', id); if (!r) return;
+    var o = rowObj_(a, r);
+    o.STATUS = 'Lupus'; o.TARIKH_LUPUS = parseD_(q.tarikh); o.SEBAB_LUPUS = q.sebab; o.NO_RUJUKAN_LUPUS = q.rujukan || '';
+    o.DILUPUS_OLEH = u.nama || u.id; o.TARIKH_KEMASKINI = new Date(); o.DIKEMASKINI_OLEH = u.nama || u.id;
+    appendObj_(p, o); a.deleteRow(r); done.push(id);
+    log_(u.id, 'lupus', id, q.sebab + ' / ' + (q.rujukan || ''));
+  });
+  bump_(); return {ok:true, ids:done};
+}
+function pulih_(u, q) {
+  var a = sheet_('ASET'), p = sheet_('PELUPUSAN'), r = findRow_(p, 'ID', q.id);
+  if (!r) return {ok:false, error:'Rekod lupus tidak dijumpai'};
+  var o = rowObj_(p, r);
+  ['TARIKH_LUPUS','SEBAB_LUPUS','NO_RUJUKAN_LUPUS','DILUPUS_OLEH'].forEach(function (k) { delete o[k]; });
+  o.STATUS = 'Aktif'; o.TARIKH_KEMASKINI = new Date(); o.DIKEMASKINI_OLEH = u.nama || u.id;
+  if (/^L\d+$/.test(o.ID)) o.ID = nextId_();
+  appendObj_(a, o); p.deleteRow(r);
+  log_(u.id, 'pulih', q.id, o.ID); bump_(); return {ok:true, id:o.ID};
+}
+
+/* ---------- senggaraan ---------- */
+function savePM_(u, q) {
+  var rows = q.rows || []; if (!rows.length) return {ok:false, error:'Tiada rekod'};
+  var sh = sheet_('SENGGARAAN'), a = sheet_('ASET'), aset = {}, n = 0;
+  read_(a).forEach(function (r) { aset[r.ID] = r; });
+  rows.forEach(function (d) {
+    var as = aset[d.ID_ASET]; if (!as) return;
+    var t = parseD_(d.TARIKH) || new Date();
+    var o = {ID_ASET:as.ID, NO_SIRI:as.NO_SIRI, JENIS_ASET:as.JENIS, LOKASI:as.LOKASI, TARIKH:t,
+      JENIS_KERJA:d.JENIS_KERJA || 'PM', TAHUN:t.getFullYear(), KITARAN:Math.floor(t.getMonth() / 2) + 1,
+      SEMAKAN:str_(d.SEMAKAN), KEPUTUSAN:str_(d.KEPUTUSAN) || 'Baik', TINDAKAN:str_(d.TINDAKAN), KOS:num_(d.KOS),
+      JURUTEKNIK:str_(d.JURUTEKNIK), CATATAN:str_(d.CATATAN), DIREKOD_OLEH:u.nama || u.id, DIREKOD_PADA:new Date()};
+    if (d.ID) { var r = findRow_(sh, 'ID', d.ID); if (r) { o.ID = d.ID; setObj_(sh, r, o); n++; return; } }
+    o.ID = 'S' + Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss') + ('00' + n).slice(-3);
+    appendObj_(sh, o); n++;
+    if (d.STATUS_ASET && d.STATUS_ASET !== as.STATUS) {
+      var ar = findRow_(a, 'ID', as.ID);
+      setObj_(a, ar, {STATUS:d.STATUS_ASET, TARIKH_KEMASKINI:new Date(), DIKEMASKINI_OLEH:u.nama || u.id});
+    }
+  });
+  log_(u.id, 'rekod senggaraan', '', n + ' rekod'); bump_();
+  return {ok:true, n:n};
+}
+function delPM_(u, q) {
+  var sh = sheet_('SENGGARAAN'), r = findRow_(sh, 'ID', q.id);
+  if (!r) return {ok:false, error:'Tidak dijumpai'};
+  sh.deleteRow(r); log_(u.id, 'padam senggaraan', q.id, ''); bump_(); return {ok:true};
+}
+function saveJadual_(u, q) {
+  var y = Number(q.tahun); if (!y) return {ok:false, error:'bad'};
+  var sh = sheet_('JADUAL_PM'), rows = read_(sh);
+  for (var i = rows.length - 1; i >= 0; i--) if (Number(rows[i].TAHUN) === y) sh.deleteRow(i + 2);
+  (q.rows || []).forEach(function (d, i) {
+    appendObj_(sh, {TAHUN:y, KITARAN:i + 1, BULAN:str_(d.BULAN), LOKASI:str_(d.LOKASI), CATATAN:str_(d.CATATAN)});
+  });
+  log_(u.id, 'jadual PM', String(y), ''); bump_(); return {ok:true};
+}
+
+/* ---------- pengguna ---------- */
+function saveUser_(u, q) {
+  var id = String(q.id || '').toLowerCase().trim();
+  if (!/^[a-z0-9._-]{1,30}$/.test(id)) return {ok:false, error:'ID tidak sah'};
+  var sh = sheet_('PENGGUNA'), r = findRow_(sh, 'ID', id), o = {};
+  if (q.nama) o.NAMA = str_(q.nama);
+  if (q.peranan) o.PERANAN = q.peranan === 'pentadbir' ? 'pentadbir' : 'pengguna';
+  if ('aktif' in q) o.AKTIF = q.aktif ? 'Y' : '';
+  if (q.h) { if (!/^[0-9a-f]{64}$/.test(q.h)) return {ok:false, error:'bad'}; o.SALT = Utilities.getUuid(); o.HASH = sha_(o.SALT + q.h); o.MUST_CHANGE = 'Y'; }
+  if (id === u.id && o.AKTIF === '') return {ok:false, error:'Tidak boleh nyahaktif akaun sendiri'};
+  if (r) setObj_(sh, r, o);
+  else { if (!q.h) return {ok:false, error:'Kata laluan sementara wajib'}; o.ID = id; if (!('AKTIF' in o)) o.AKTIF = 'Y'; appendObj_(sh, o); }
+  log_(u.id, 'pengguna', id, r ? 'kemaskini' : 'tambah'); bump_(); return {ok:true};
+}
+
+/* ---------- helpers ---------- */
+function locked_(fn) {
+  var l = LockService.getScriptLock();
+  if (!l.tryLock(20000)) return {ok:false, error:'server', msg:'Sibuk, cuba lagi'};
+  try { return fn(); } finally { l.releaseLock(); }
+}
+function bump_() { var p = PropertiesService.getScriptProperties(); p.setProperty('ver', String(Number(p.getProperty('ver') || 0) + 1)); }
+function sheet_(n) {
+  var sh = SpreadsheetApp.getActive().getSheetByName(n);
+  if (!sh) throw new Error('Tab ' + n + ' tiada. Jalankan setup().');
+  return sh;
+}
+function header_(sh) { return sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(String); }
+function read_(sh) {
+  var lr = sh.getLastRow(); if (lr < 2) return [];
+  var v = sh.getRange(1, 1, lr, sh.getLastColumn()).getValues(), h = v[0].map(String), out = [];
+  for (var i = 1; i < v.length; i++) {
+    var o = {};
+    for (var j = 0; j < h.length; j++) if (h[j]) o[h[j]] = out_(h[j], v[i][j]);
+    out.push(o);
+  }
+  return out;
+}
+function out_(k, v) {
+  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  return v === null ? '' : v;
+}
+function rowObj_(sh, r) {
+  var h = header_(sh), v = sh.getRange(r, 1, 1, h.length).getValues()[0], o = {};
+  h.forEach(function (k, i) { if (k) o[k] = v[i]; }); return o;
+}
+function findRow_(sh, col, val) {
+  var h = header_(sh), c = h.indexOf(col); if (c < 0 || sh.getLastRow() < 2) return 0;
+  var v = sh.getRange(2, c + 1, sh.getLastRow() - 1, 1).getValues(), s = String(val).toLowerCase();
+  for (var i = 0; i < v.length; i++) if (String(v[i][0]).toLowerCase() === s) return i + 2;
+  return 0;
+}
+function appendObj_(sh, o) {
+  var h = header_(sh);
+  sh.appendRow(h.map(function (k) { return k in o ? o[k] : ''; }));
+}
+function setObj_(sh, r, o) {
+  var h = header_(sh), row = sh.getRange(r, 1, 1, h.length), v = row.getValues()[0];
+  h.forEach(function (k, i) { if (k in o) v[i] = o[k]; });
+  row.setValues([v]);
+}
+function clean_(k, v) {
+  if (DATE_COLS[k]) return parseD_(v) || '';
+  if (k === 'HARGA') return num_(v);
+  return str_(v);
+}
+function str_(v) { v = v == null ? '' : String(v).trim(); return /^[=+\-@]/.test(v) ? "'" + v : v.slice(0, 500); }
+function num_(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.\-]/g, '')); return isNaN(n) ? '' : n; }
+function parseD_(v) {
+  if (!v) return null; if (v instanceof Date) return v;
+  var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v));
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+}
+function sha_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
+    .map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+}
+function log_(who, act, id, det) {
+  try { appendObj_(sheet_('LOG'), {MASA:new Date(), PENGGUNA:who, TINDAKAN:act, ID:id, BUTIRAN:det}); } catch (e) {}
+}

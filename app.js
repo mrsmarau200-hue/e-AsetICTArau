@@ -1,0 +1,424 @@
+"use strict";
+/* ====== TETAPAN: tampal URL Web App Apps Script (/exec) di sini ====== */
+var API_URL = "PASTE_URL_WEB_APP_DI_SINI";
+var SALT = "mrsm-arau-aset";
+
+var $ = function (id) { return document.getElementById(id); };
+var TOKEN = "", USER = null, VER = "", DB = {aset: [], lupus: [], pm: [], jadual: [], users: []};
+try { TOKEN = sessionStorage.getItem("tok") || ""; } catch (e) {}
+var BULAN = ["Jan - Feb", "Mac - Apr", "Mei - Jun", "Jul - Ogos", "Sep - Okt", "Nov - Dis"];
+var CK = {
+  pc: ["Keadaan fizikal", "Cuci habuk / kipas", "Boot & sistem operasi", "Kemas kini OS", "Antivirus", "Sambungan rangkaian", "Papan kekunci, tetikus & monitor"],
+  lcd: ["Keadaan fizikal", "Cuci penapis (filter)", "Lampu / kecerahan", "Paparan & warna", "Kabel HDMI / VGA", "Alat kawalan jauh"],
+  prn: ["Keadaan fizikal", "Cuci dalaman", "Toner / dakwat", "Cetakan ujian", "Sambungan rangkaian / USB"],
+  net: ["Keadaan fizikal & LED", "Kabel & penyambung", "Firmware", "Suhu & pengudaraan", "Ujian sambungan"],
+  lain: ["Keadaan fizikal", "Fungsi", "Kebersihan"]
+};
+var CKN = {pc: "Komputer", lcd: "Projektor", prn: "Pencetak", net: "Rangkaian & server", lain: "Lain-lain"};
+function grp(j) {
+  j = String(j || "").toLowerCase();
+  if (/desktop|notebook|tablet|komputer|laptop/.test(j)) return "pc";
+  if (/projektor|skrin/.test(j)) return "lcd";
+  if (/pencetak|printer/.test(j)) return "prn";
+  if (/access|switch|server|firewall|fiber|rak|wireless|router/.test(j)) return "net";
+  return "lain";
+}
+
+/* ---------- util ---------- */
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
+function toast(m) { var t = $("toast"); t.textContent = m; t.classList.remove("hide"); clearTimeout(t._t); t._t = setTimeout(function () { t.classList.add("hide"); }, 3500); }
+function today() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function fd(s) { if (!s) return ""; var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? m[3] + "/" + m[2] + "/" + m[1] : esc(s); }
+function rm(n) { return n === "" || n == null || isNaN(Number(n)) ? "" : Number(n).toLocaleString("ms-MY", {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+function kit(s) { var m = /^(\d{4})-(\d{2})/.exec(s || ""); return m ? {y: +m[1], k: Math.floor((+m[2] - 1) / 2) + 1} : null; }
+function curKit() { var d = new Date(); return {y: d.getFullYear(), k: Math.floor(d.getMonth() / 2) + 1}; }
+function uniq(a) { return Array.from(new Set(a.filter(function (x) { return x !== "" && x != null; }))).sort(function (a, b) { return String(a).localeCompare(String(b), "ms"); }); }
+function opts(sel, arr, all, keep) { var v = keep ? sel.value : ""; sel.innerHTML = (all ? '<option value="">' + all + "</option>" : "") + arr.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + "</option>"; }).join(""); if (v && arr.indexOf(v) >= 0) sel.value = v; }
+function stTag(s) { return '<span class="tag ' + (s === "Rosak" ? "t-bad" : s === "Lupus" ? "t-mut" : "t-ok") + '">' + esc(s || "Aktif") + "</span>"; }
+function kpTag(s) { return '<span class="tag ' + (s === "Rosak" ? "t-bad" : s === "Ada masalah" ? "t-amb" : "t-ok") + '">' + esc(s) + "</span>"; }
+function tahunList() { var y = new Date().getFullYear(), s = [y, y - 1, y + 1]; DB.pm.forEach(function (p) { if (p.TAHUN) s.push(+p.TAHUN); }); DB.jadual.forEach(function (j) { s.push(+j.TAHUN); }); return uniq(s).sort(function (a, b) { return b - a; }); }
+async function sha(s) { var b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return Array.from(new Uint8Array(b)).map(function (x) { return ("0" + x.toString(16)).slice(-2); }).join(""); }
+
+/* ---------- API (JSONP, sama seperti e-Kenderaan) ---------- */
+var cbn = 0;
+function api(body) {
+  return new Promise(function (res, rej) {
+    if (API_URL.indexOf("PASTE") === 0) return rej(new Error("Alamat API belum ditetapkan dalam app.js"));
+    var name = "__cb" + Date.now().toString(36) + (cbn++), sc = document.createElement("script"), done = false;
+    var t = setTimeout(function () { if (!done) { fin(); rej(new Error("tiada jawapan")); } }, 30000);
+    function fin() { done = true; clearTimeout(t); try { delete window[name]; } catch (e) { window[name] = undefined; } if (sc.parentNode) sc.parentNode.removeChild(sc); }
+    window[name] = function (j) { if (!done) { fin(); res(j); } };
+    sc.onerror = function () { if (!done) { fin(); rej(new Error("rangkaian")); } };
+    sc.src = API_URL + "?cb=" + name + "&q=" + encodeURIComponent(JSON.stringify(body));
+    document.head.appendChild(sc);
+  });
+}
+async function call(action, data) {
+  var j = await api(Object.assign({action: action, token: TOKEN}, data || {}));
+  if (j && j.error === "auth") { logout(true); throw new Error("Sesi tamat. Sila log masuk semula."); }
+  if (!j || !j.ok) throw new Error((j && (j.msg || j.error)) || "Ralat pelayan");
+  return j;
+}
+async function load(force) {
+  var j = await call("all", {ver: force ? "" : VER});
+  if (!j.same) { VER = j.ver; DB = Object.assign({aset: [], lupus: [], pm: [], jadual: [], users: []}, j.data); USER = j.user || USER; render(); }
+}
+
+/* ---------- login ---------- */
+var pendPw = null;
+$("lgo").onclick = async function () {
+  var id = $("lid").value.trim().toLowerCase(), pw = $("lpw").value, e = $("lerr"); e.textContent = "";
+  if (!/^[a-z0-9._-]{1,30}$/.test(id) || !pw) { e.textContent = "ID atau kata laluan salah."; return; }
+  this.disabled = true;
+  try {
+    var j = await api({action: "login", id: id, h: await sha(SALT + ":" + id + ":" + pw)});
+    if (j && j.ok) {
+      TOKEN = j.token; USER = j.user; try { sessionStorage.setItem("tok", TOKEN); } catch (x) {}
+      $("lpw").value = "";
+      if (USER.mustChange) { pendPw = id; show("vPw"); } else enter();
+    } else e.textContent = j && j.error === "locked" ? "Terlalu banyak percubaan. Cuba lagi selepas 10 minit." : j && j.error === "server" ? "Ralat pelayan: " + (j.msg || "") : "ID atau kata laluan salah.";
+  } catch (x) { e.textContent = x.message.indexOf("API") >= 0 ? x.message : "Tidak dapat menghubungi pelayan. Semak sambungan internet."; }
+  this.disabled = false;
+};
+$("lpw").onkeydown = function (ev) { if (ev.key === "Enter") $("lgo").click(); };
+$("npok").onclick = async function () {
+  var a = $("np1").value, b = $("np2").value, e = $("nperr"); e.textContent = "";
+  if (a !== b) { e.textContent = "Kata laluan tidak sama."; return; }
+  if (a.length < 10 || !/[a-z]/.test(a) || !/[A-Z]/.test(a) || !/\d/.test(a)) { e.textContent = "Kata laluan terlalu lemah."; return; }
+  try { var j = await call("chpw", {h: await sha(SALT + ":" + pendPw + ":" + a)}); USER = j.user; $("np1").value = $("np2").value = ""; enter(); }
+  catch (x) { e.textContent = x.message; }
+};
+function show(id) { ["vLogin", "vPw", "vApp"].forEach(function (v) { $(v).classList.toggle("hide", v !== id); }); $("hout").classList.toggle("hide", id === "vLogin"); }
+function enter() { show("vApp"); go("dash"); load(true).catch(function (e) { toast(e.message); }); }
+function logout(lost) {
+  if (TOKEN && !lost) api({action: "logout", token: TOKEN}).catch(function () {});
+  TOKEN = ""; USER = null; VER = ""; try { sessionStorage.removeItem("tok"); } catch (e) {}
+  show("vLogin"); if (lost) toast("Sesi tamat. Sila log masuk semula.");
+}
+$("hout").onclick = $("sout").onclick = function () { logout(false); };
+
+/* ---------- navigasi ---------- */
+var VIEW = "dash";
+function go(v) {
+  VIEW = v;
+  ["dash", "aset", "pm", "lupus", "lap", "usr"].forEach(function (x) { $("v-" + x).classList.toggle("hide", x !== v); });
+  Array.from($("nav").children).forEach(function (a) { a.classList.toggle("on", a.dataset.v === v); });
+  render();
+}
+$("nav").onclick = function (e) { var a = e.target.closest("a"); if (a) go(a.dataset.v); };
+document.addEventListener("visibilitychange", function () { if (!document.hidden && TOKEN && USER && !USER.mustChange) load(false).catch(function () {}); });
+
+function render() {
+  if (!USER) return;
+  $("navUsr").classList.toggle("hide", USER.peranan !== "pentadbir");
+  var J = uniq(DB.aset.map(function (a) { return a.JENIS; })), L = uniq(DB.aset.map(function (a) { return a.LOKASI; }));
+  opts($("aj"), J, "Semua jenis", 1); opts($("al"), L, "Semua lokasi", 1); opts($("r1L"), L, "Semua lokasi", 1);
+  $("lJ").innerHTML = J.map(function (x) { return '<option value="' + esc(x) + '">'; }).join("");
+  $("lL").innerHTML = L.map(function (x) { return '<option value="' + esc(x) + '">'; }).join("");
+  var Y = tahunList();
+  ["jY", "rY", "r3Y", "r4Y", "r5Y"].forEach(function (id) { var s = $(id), v = s.value; opts(s, Y.map(String)); s.value = v || String(curKit().y); });
+  var LY = uniq(DB.lupus.map(function (l) { return (l.TARIKH_LUPUS || "").slice(0, 4); })).reverse();
+  opts($("ly"), LY, "Semua tahun", 1); opts($("r6Y"), LY, "Semua tahun", 1);
+  if (!$("rK").options.length) { $("rK").innerHTML = '<option value="">Semua kitaran</option>' + BULAN.map(function (b, i) { return '<option value="' + (i + 1) + '">Kitaran ' + (i + 1) + " (" + b + ")</option>"; }).join(""); $("r3K").innerHTML = BULAN.map(function (b, i) { return '<option value="' + (i + 1) + '">Kitaran ' + (i + 1) + " (" + b + ")</option>"; }).join(""); $("r3K").value = String(curKit().k); }
+  if (VIEW === "dash") rDash();
+  if (VIEW === "aset") rAset();
+  if (VIEW === "pm") rPM();
+  if (VIEW === "lupus") rLupus();
+  if (VIEW === "usr") rUsr();
+}
+
+/* ---------- PM helpers ---------- */
+var lastPM = {};
+function idxPM() { lastPM = {}; DB.pm.forEach(function (p) { var o = lastPM[p.ID_ASET]; if (!o || p.TARIKH > o.TARIKH) lastPM[p.ID_ASET] = p; }); }
+function pmIn(y, k) { var s = {}; DB.pm.forEach(function (p) { if (+p.TAHUN === y && (!k || +p.KITARAN === k)) s[p.ID_ASET] = p; }); return s; }
+function jadual(y) { var r = []; for (var k = 1; k <= 6; k++) { var j = DB.jadual.find(function (x) { return +x.TAHUN === y && +x.KITARAN === k; }) || {}; r.push({k: k, BULAN: j.BULAN || BULAN[k - 1], LOKASI: j.LOKASI || "", CATATAN: j.CATATAN || ""}); } return r; }
+function splitL(s) { return String(s || "").split(",").map(function (x) { return x.trim(); }).filter(Boolean); }
+function inLok(a, l) { return String(a.LOKASI || "").toLowerCase() === l.toLowerCase(); }
+
+/* ---------- papan pemuka ---------- */
+function rDash() {
+  idxPM();
+  var A = DB.aset, c = curKit(), pk = pmIn(c.y, c.k), py = pmIn(c.y);
+  $("wel").textContent = "Selamat datang, " + (USER.nama || USER.id);
+  var nilai = A.reduce(function (s, a) { return s + (Number(a.HARGA) || 0); }, 0);
+  $("stats").innerHTML = [["Aset aktif", A.filter(function (a) { return a.STATUS !== "Rosak"; }).length, "var(--ac)"], ["Aset rosak", A.filter(function (a) { return a.STATUS === "Rosak"; }).length, "#d9534f"], ["Telah dilupus", DB.lupus.length, "#7c8a80"], ["Aset di-PM tahun " + c.y, Object.keys(py).length, "#3b82c4"], ["Nilai perolehan (RM)", Math.round(nilai).toLocaleString("ms-MY"), "#f5b335"]]
+    .map(function (x) { return '<div class="st" style="--c:' + x[2] + '"><b>' + x[1] + "</b><span>" + x[0] + "</span></div>"; }).join("");
+  var j = jadual(c.y)[c.k - 1], L = splitL(j.LOKASI);
+  $("kitT").textContent = "Kitaran PM semasa: Kitaran " + c.k + " (" + j.BULAN + " " + c.y + ")";
+  if (!L.length) $("kitB").innerHTML = '<p class="small">Lokasi untuk kitaran ini belum ditetapkan. Isi dalam menu Senggaraan (PM) &gt; Jadual PM tahunan.</p>' + (Object.keys(pk).length ? '<p class="small">' + Object.keys(pk).length + " aset sudah di-PM dalam kitaran ini.</p>" : "");
+  else $("kitB").innerHTML = L.map(function (l) { var as = A.filter(function (a) { return inLok(a, l); }), d = as.filter(function (a) { return pk[a.ID]; }).length; return hb(l, d, as.length, d + "/" + as.length + " siap"); }).join("");
+  var bj = {}; A.forEach(function (a) { bj[a.JENIS || "-"] = (bj[a.JENIS || "-"] || 0) + 1; });
+  var mx = Math.max.apply(null, Object.values(bj).concat(1));
+  $("byJ").innerHTML = Object.keys(bj).sort(function (a, b) { return bj[b] - bj[a]; }).map(function (k) { return hb(k, bj[k], mx, bj[k]); }).join("");
+  var bl = {}; A.forEach(function (a) { if (a.LOKASI) bl[a.LOKASI] = (bl[a.LOKASI] || 0) + 1; });
+  var ks = Object.keys(bl).sort(function (a, b) { return bl[b] - bl[a]; }).slice(0, 10), ml = bl[ks[0]] || 1;
+  $("byL").innerHTML = ks.map(function (k) { return hb(k, bl[k], ml, bl[k]); }).join("");
+  var now = new Date(), lim = new Date(now.getTime() + 90 * 864e5), tn = today(), tl = lim.toISOString().slice(0, 10);
+  var w = A.filter(function (a) { return a.TAMAT_JAMINAN && a.TAMAT_JAMINAN >= tn && a.TAMAT_JAMINAN <= tl; });
+  $("warr").innerHTML = w.length ? w.map(function (a) { return esc(a.JENIS + " " + a.JENAMA_MODEL + " (" + (a.NO_SIRI || a.ID) + ") di " + (a.LOKASI || "-")) + " tamat " + fd(a.TAMAT_JAMINAN); }).join("<br>") : "Tiada.";
+}
+function hb(t, v, m, lbl) { return '<div class="hb"><div class="t"><span>' + esc(t) + "</span><b>" + esc(lbl) + '</b></div><div class="tr"><i style="width:' + Math.round(100 * v / (m || 1)) + '%"></i></div></div>'; }
+
+/* ---------- senarai aset ---------- */
+var aLim = 100;
+function aFilter() {
+  var q = $("aq").value.trim().toLowerCase(), j = $("aj").value, l = $("al").value, s = $("as").value;
+  return DB.aset.filter(function (a) {
+    if (j && a.JENIS !== j) return false; if (l && a.LOKASI !== l) return false; if (s && (a.STATUS || "Aktif") !== s) return false;
+    if (!q) return true;
+    return [a.ID, a.NO_SIRI, a.NO_HARTA, a.JENAMA_MODEL, a.LOKASI, a.PENGGUNA, a.NO_SIRI_MONITOR, a.CATATAN].join(" ").toLowerCase().indexOf(q) >= 0;
+  });
+}
+function rAset() {
+  idxPM();
+  var R = aFilter();
+  $("aCnt").textContent = R.length + " aset";
+  $("aBody").innerHTML = R.slice(0, aLim).map(function (a) {
+    var p = lastPM[a.ID];
+    return '<tr class="ck" data-id="' + esc(a.ID) + '"><td>' + esc(a.ID) + "</td><td>" + esc(a.JENIS) + "</td><td>" + esc(a.JENAMA_MODEL) + "</td><td>" + esc(a.NO_SIRI) + "</td><td>" + esc(a.NO_HARTA) + "</td><td>" + esc(a.LOKASI) + (a.PENGGUNA ? '<div class="small">' + esc(a.PENGGUNA) + "</div>" : "") + "</td><td>" + (p ? fd(p.TARIKH) : '<span class="small">-</span>') + "</td><td>" + stTag(a.STATUS) + "</td></tr>";
+  }).join("") || '<tr><td colspan="8" class="small">Tiada aset.</td></tr>';
+  $("aMore").classList.toggle("hide", R.length <= aLim);
+}
+["aq", "aj", "al", "as"].forEach(function (id) { $(id)[id === "aq" ? "oninput" : "onchange"] = function () { aLim = 100; rAset(); }; });
+$("aMore").onclick = function () { aLim += 200; rAset(); };
+$("aBody").onclick = function (e) { var tr = e.target.closest("tr[data-id]"); if (tr) openAset(tr.dataset.id); };
+$("aAdd").onclick = function () { openAset(null); };
+document.querySelectorAll("[data-close]").forEach(function (b) { b.onclick = function () { $(b.dataset.close).classList.add("hide"); }; });
+
+var F = ["JENIS", "JENAMA_MODEL", "NO_SIRI", "NO_HARTA", "MODEL_MONITOR", "NO_SIRI_MONITOR", "LOKASI", "PENGGUNA", "PEROLEHAN", "RUJUKAN_PEROLEHAN", "TARIKH_BELI", "TAMAT_JAMINAN", "HARGA", "PEMBEKAL", "STATUS", "CATATAN"];
+var curA = null;
+function openAset(id) {
+  curA = id ? DB.aset.find(function (a) { return a.ID === id; }) : null;
+  $("dAh").textContent = curA ? curA.ID + " · " + (curA.JENIS || "") : "Tambah Aset";
+  F.forEach(function (k) { $("f" + k).value = curA ? (curA[k] == null ? "" : curA[k]) : k === "PEROLEHAN" ? "Beli" : k === "STATUS" ? "Aktif" : ""; });
+  $("dAv").innerHTML = curA ? '<p class="small">Dikemaskini ' + fd(curA.TARIKH_KEMASKINI) + " oleh " + esc(curA.DIKEMASKINI_OLEH || "-") + "</p>" : "";
+  $("fMsg").textContent = "";
+  ["fPM", "fLupus", "dAh2"].forEach(function (x) { $(x).classList.toggle("hide", !curA); });
+  if (curA) {
+    var H = DB.pm.filter(function (p) { return p.ID_ASET === curA.ID; }).sort(function (a, b) { return a.TARIKH < b.TARIKH ? 1 : -1; });
+    $("dAhist").innerHTML = H.map(function (p) { return "<tr><td>" + fd(p.TARIKH) + "</td><td>" + esc(p.JENIS_KERJA) + "</td><td>" + kpTag(p.KEPUTUSAN) + '</td><td class="small">' + esc(p.SEMAKAN) + "</td><td>" + esc([p.TINDAKAN, p.CATATAN].filter(Boolean).join(" · ")) + (p.JURUTEKNIK ? '<div class="small">' + esc(p.JURUTEKNIK) + "</div>" : "") + "</td><td>" + rm(p.KOS) + "</td></tr>"; }).join("") || '<tr><td colspan="6" class="small">Belum ada rekod.</td></tr>';
+  }
+  $("dA").classList.remove("hide"); $("dA").scrollTop = 0;
+}
+$("fSave").onclick = async function () {
+  var d = {}; F.forEach(function (k) { d[k] = $("f" + k).value.trim(); });
+  if (!d.JENIS) { $("fMsg").textContent = "Jenis aset wajib diisi."; return; }
+  if (curA) d.ID = curA.ID;
+  this.disabled = true; $("fMsg").textContent = "";
+  try { var j = await call("saveAset", {data: d}); await load(true); toast("Aset " + j.id + " disimpan."); openAset(j.id); }
+  catch (e) { $("fMsg").textContent = e.message; }
+  this.disabled = false;
+};
+$("fLupus").onclick = function () { lupusIds = [curA.ID]; $("dLi").textContent = curA.ID + " · " + curA.JENIS + " " + (curA.JENAMA_MODEL || "") + " · No siri " + (curA.NO_SIRI || "-"); $("lT").value = today(); $("lS").value = "Rosak tidak boleh dibaiki"; $("lS2").value = ""; $("lS2").classList.add("hide"); $("lR").value = ""; $("lMsg").textContent = ""; $("dL").classList.remove("hide"); };
+$("fPM").onclick = function () { openPM1(curA); };
+
+/* ---------- lupus / pulih ---------- */
+var lupusIds = [];
+$("lS").onchange = function () { $("lS2").classList.toggle("hide", this.value !== "Lain-lain"); };
+$("lOk").onclick = async function () {
+  var sebab = $("lS").value === "Lain-lain" ? $("lS2").value.trim() : $("lS").value;
+  if (!$("lT").value || !sebab) { $("lMsg").textContent = "Tarikh dan sebab wajib diisi."; return; }
+  this.disabled = true;
+  try { await call("lupus", {ids: lupusIds, tarikh: $("lT").value, sebab: sebab, rujukan: $("lR").value.trim()}); await load(true); $("dL").classList.add("hide"); $("dA").classList.add("hide"); toast("Aset dipindah ke senarai Pelupusan."); }
+  catch (e) { $("lMsg").textContent = e.message; }
+  this.disabled = false;
+};
+function lFilter() {
+  var q = $("lq").value.trim().toLowerCase(), y = $("ly").value;
+  return DB.lupus.filter(function (a) { if (y && (a.TARIKH_LUPUS || "").slice(0, 4) !== y) return false; return !q || [a.ID, a.NO_SIRI, a.NO_HARTA, a.JENAMA_MODEL, a.JENIS, a.SEBAB_LUPUS, a.NO_RUJUKAN_LUPUS, a.LOKASI].join(" ").toLowerCase().indexOf(q) >= 0; });
+}
+function rLupus() {
+  var R = lFilter(); $("lCnt").textContent = R.length + " rekod";
+  $("lBody").innerHTML = R.map(function (a) { return "<tr><td>" + esc(a.ID) + "</td><td>" + esc(a.JENIS) + "</td><td>" + esc(a.JENAMA_MODEL) + "</td><td>" + esc(a.NO_SIRI) + "</td><td>" + esc(a.NO_HARTA) + "</td><td>" + fd(a.TARIKH_LUPUS) + "</td><td>" + esc(a.SEBAB_LUPUS) + "</td><td>" + esc(a.NO_RUJUKAN_LUPUS) + '</td><td><button class="b2 sm" data-pulih="' + esc(a.ID) + '">Pulihkan</button></td></tr>'; }).join("") || '<tr><td colspan="9" class="small">Tiada rekod.</td></tr>';
+}
+$("lq").oninput = $("ly").onchange = rLupus;
+$("lBody").onclick = async function (e) {
+  var b = e.target.closest("[data-pulih]"); if (!b) return;
+  if (!confirm("Pulihkan aset " + b.dataset.pulih + " ke senarai aktif?")) return;
+  b.disabled = true;
+  try { var j = await call("pulih", {id: b.dataset.pulih}); await load(true); toast("Dipulihkan sebagai " + j.id + "."); } catch (x) { toast(x.message); b.disabled = false; }
+};
+
+/* ---------- PM ---------- */
+function ckHtml(groups, pre) {
+  return groups.map(function (g) { return '<label>Senarai semak: ' + CKN[g] + '</label><div class="ckl">' + CK[g].map(function (c, i) { return '<label><input type="checkbox" checked data-g="' + g + '" data-i="' + i + '" class="' + pre + '"> ' + esc(c) + "</label>"; }).join("") + "</div>"; }).join("");
+}
+function ckText(g, pre) {
+  var r = []; document.querySelectorAll("." + pre + '[data-g="' + g + '"]').forEach(function (c) { r.push(CK[g][+c.dataset.i] + (c.checked ? " ✓" : " ✗")); }); return r.join("; ");
+}
+function rPM() {
+  idxPM();
+  var c = curKit(), L = uniq(DB.aset.map(function (a) { return a.LOKASI; })), plan = splitL(jadual(c.y)[c.k - 1].LOKASI);
+  var pl = plan.filter(function (p) { return L.some(function (l) { return l.toLowerCase() === p.toLowerCase(); }); });
+  var sel = $("pL"), v = sel.value;
+  sel.innerHTML = '<option value="">Pilih lokasi...</option>' + (pl.length ? '<optgroup label="Dirancang kitaran ini">' + pl.map(function (x) { return "<option>" + esc(x) + "</option>"; }).join("") + "</optgroup>" : "") + '<optgroup label="Semua lokasi">' + L.map(function (x) { return "<option>" + esc(x) + "</option>"; }).join("") + "</optgroup>";
+  sel.value = v; if (!$("pD").value) $("pD").value = today();
+  pmRows();
+  var y = +$("jY").value || c.y;
+  $("jBody").innerHTML = jadual(y).map(function (j) { return '<div class="row" style="grid-template-columns:150px 1fr;align-items:end"><div><label>Kitaran ' + j.k + "</label><b>" + esc(j.BULAN) + '</b></div><div><input data-jk="' + j.k + '" list="lL" value="' + esc(j.LOKASI) + '" placeholder="cth: Makmal Komputer 1"></div></div>'; }).join("");
+  var ry = +$("rY").value || c.y, rk = +$("rK").value || 0;
+  var R = DB.pm.filter(function (p) { return +p.TAHUN === ry && (!rk || +p.KITARAN === rk); }).sort(function (a, b) { return a.TARIKH < b.TARIKH ? 1 : -1; });
+  var amap = {}; DB.aset.concat(DB.lupus).forEach(function (a) { amap[a.ID] = a; });
+  $("rBody").innerHTML = R.slice(0, 300).map(function (p) { var a = amap[p.ID_ASET] || {}; return "<tr><td>" + fd(p.TARIKH) + "</td><td>" + esc(p.ID_ASET + " · " + (a.JENAMA_MODEL || p.JENIS_ASET || "")) + '<div class="small">' + esc(p.NO_SIRI) + "</div></td><td>" + esc(p.LOKASI) + "</td><td>" + esc(p.JENIS_KERJA) + "</td><td>" + kpTag(p.KEPUTUSAN) + "</td><td>" + esc([p.TINDAKAN, p.CATATAN].filter(Boolean).join(" · ")) + '</td><td><button class="b2 sm red" data-delpm="' + esc(p.ID) + '">Padam</button></td></tr>'; }).join("") || '<tr><td colspan="7" class="small">Tiada rekod.</td></tr>';
+}
+function pmRows() {
+  var l = $("pL").value, d = $("pD").value || today(), k = kit(d) || curKit(), pk = pmIn(k.y, k.k);
+  var A = l ? DB.aset.filter(function (a) { return inLok(a, l); }) : [];
+  var G = uniq(A.map(function (a) { return grp(a.JENIS); }));
+  $("pCk").innerHTML = A.length ? ckHtml(G, "pck") : "";
+  $("pBody").innerHTML = A.map(function (a) {
+    var p = pk[a.ID];
+    return '<tr><td><input type="checkbox" style="width:auto" data-pa="' + esc(a.ID) + '"' + (p ? "" : " checked") + "></td><td>" + esc(a.ID + " · " + a.JENIS + " " + (a.JENAMA_MODEL || "")) + '<div class="small">' + esc(a.NO_SIRI || "") + (a.STATUS === "Rosak" ? " · Rosak" : "") + "</div></td><td>" + (p ? '<span class="tag t-ok">Sudah ' + fd(p.TARIKH) + "</span>" : '<span class="tag t-amb">Belum</span>') + '</td><td><select data-pk="' + esc(a.ID) + '" style="min-width:120px"><option>Baik</option><option>Ada masalah</option><option>Rosak</option></select></td><td><input data-pc="' + esc(a.ID) + '" placeholder="Pilihan"></td></tr>';
+  }).join("") || '<tr><td colspan="5" class="small">' + (l ? "Tiada aset aktif di lokasi ini." : "Pilih lokasi dahulu.") + "</td></tr>";
+  $("pAll").checked = false; $("pMsg").textContent = "";
+}
+$("pL").onchange = $("pD").onchange = pmRows;
+$("pAll").onchange = function () { var v = this.checked; document.querySelectorAll("[data-pa]").forEach(function (c) { c.checked = v; }); };
+$("pSave").onclick = async function () {
+  var ids = Array.from(document.querySelectorAll("[data-pa]:checked")).map(function (c) { return c.dataset.pa; });
+  if (!ids.length) { $("pMsg").textContent = "Tanda sekurang-kurangnya satu aset."; return; }
+  var amap = {}; DB.aset.forEach(function (a) { amap[a.ID] = a; });
+  var rows = ids.map(function (id) {
+    var a = amap[id], kp = document.querySelector('[data-pk="' + CSS.escape(id) + '"]').value, ct = document.querySelector('[data-pc="' + CSS.escape(id) + '"]').value.trim();
+    return {ID_ASET: id, TARIKH: $("pD").value || today(), JENIS_KERJA: $("pJ").value, SEMAKAN: ckText(grp(a.JENIS), "pck"), KEPUTUSAN: kp, CATATAN: ct, JURUTEKNIK: $("pT").value.trim(), STATUS_ASET: kp === "Rosak" ? "Rosak" : ""};
+  });
+  this.disabled = true; $("pMsg").textContent = "Menyimpan 0/" + rows.length + "...";
+  try {
+    for (var i = 0; i < rows.length; i += 6) { await call("savePM", {rows: rows.slice(i, i + 6)}); $("pMsg").textContent = "Menyimpan " + Math.min(i + 6, rows.length) + "/" + rows.length + "..."; }
+    await load(true); toast(rows.length + " rekod PM disimpan."); $("pMsg").textContent = "";
+  } catch (e) { $("pMsg").textContent = e.message + " (sebahagian rekod mungkin sudah disimpan, semak senarai di bawah)"; await load(true).catch(function () {}); }
+  this.disabled = false;
+};
+$("jY").onchange = $("rY").onchange = $("rK").onchange = rPM;
+$("jSave").onclick = async function () {
+  var y = +$("jY").value, rows = []; for (var k = 1; k <= 6; k++) rows.push({BULAN: BULAN[k - 1], LOKASI: document.querySelector('[data-jk="' + k + '"]').value.trim()});
+  this.disabled = true; $("jMsg").textContent = "";
+  try { await call("saveJadual", {tahun: y, rows: rows}); await load(true); toast("Jadual PM " + y + " disimpan."); } catch (e) { $("jMsg").textContent = e.message; }
+  this.disabled = false;
+};
+$("rBody").onclick = async function (e) {
+  var b = e.target.closest("[data-delpm]"); if (!b || !confirm("Padam rekod senggaraan ini?")) return;
+  try { await call("delPM", {id: b.dataset.delpm}); await load(true); toast("Rekod dipadam."); } catch (x) { toast(x.message); }
+};
+var pmA = null;
+function openPM1(a) {
+  pmA = a; $("dPi").textContent = a.ID + " · " + a.JENIS + " " + (a.JENAMA_MODEL || "") + " · " + (a.LOKASI || "");
+  $("sD").value = today(); $("sJ").value = "PM"; $("sK").value = "Baik"; $("sS").value = a.STATUS || "Aktif";
+  ["sTd", "sKo", "sJt", "sC"].forEach(function (x) { $(x).value = ""; }); $("sMsg").textContent = "";
+  $("sCk").innerHTML = ckHtml([grp(a.JENIS)], "sck"); $("dP").classList.remove("hide");
+}
+$("sK").onchange = function () { if (this.value === "Rosak") $("sS").value = "Rosak"; };
+$("sOk").onclick = async function () {
+  var a = pmA; this.disabled = true;
+  try {
+    await call("savePM", {rows: [{ID_ASET: a.ID, TARIKH: $("sD").value || today(), JENIS_KERJA: $("sJ").value, SEMAKAN: ckText(grp(a.JENIS), "sck"), KEPUTUSAN: $("sK").value, TINDAKAN: $("sTd").value.trim(), KOS: $("sKo").value, JURUTEKNIK: $("sJt").value.trim(), CATATAN: $("sC").value.trim(), STATUS_ASET: $("sS").value}]});
+    await load(true); $("dP").classList.add("hide"); toast("Rekod senggaraan disimpan."); openAset(a.ID);
+    if ($("sK").value === "Rosak" && confirm("Aset ini rosak. Isytihar lupus sekarang?")) $("fLupus").click();
+  } catch (e) { $("sMsg").textContent = e.message; }
+  this.disabled = false;
+};
+
+/* ---------- pengguna ---------- */
+var editU = null;
+function rUsr() {
+  $("uBody").innerHTML = (DB.users || []).map(function (u) { return "<tr><td>" + esc(u.ID) + "</td><td>" + esc(u.NAMA) + "</td><td>" + esc(u.PERANAN) + "</td><td>" + (u.AKTIF === "Y" ? '<span class="tag t-ok">Aktif</span>' : '<span class="tag t-mut">Tidak aktif</span>') + '</td><td><button class="b2 sm" data-eu="' + esc(u.ID) + '">Edit</button> <button class="b2 sm" data-tu="' + esc(u.ID) + '">' + (u.AKTIF === "Y" ? "Nyahaktif" : "Aktifkan") + "</button></td></tr>"; }).join("");
+}
+function uReset() { editU = null; $("uHd").textContent = "Tambah Pengguna"; $("uId").disabled = false; ["uId", "uNm", "uPw"].forEach(function (x) { $(x).value = ""; }); $("uRl").value = "pengguna"; $("uCan").classList.add("hide"); }
+$("uCan").onclick = uReset;
+$("uBody").onclick = async function (e) {
+  var b = e.target.closest("button"); if (!b) return;
+  var u = DB.users.find(function (x) { return x.ID === (b.dataset.eu || b.dataset.tu); });
+  if (b.dataset.eu) { editU = u; $("uHd").textContent = "Edit " + u.ID; $("uId").value = u.ID; $("uId").disabled = true; $("uNm").value = u.NAMA; $("uRl").value = u.PERANAN; $("uPw").value = ""; $("uCan").classList.remove("hide"); return; }
+  try { await call("saveUser", {id: u.ID, aktif: u.AKTIF !== "Y"}); await load(true); } catch (x) { toast(x.message); }
+};
+$("uSave").onclick = async function () {
+  var id = $("uId").value.trim().toLowerCase(), pw = $("uPw").value, d = {id: id, nama: $("uNm").value.trim(), peranan: $("uRl").value};
+  $("uMsg").textContent = "";
+  if (!/^[a-z0-9._-]{1,30}$/.test(id)) { $("uMsg").textContent = "ID hanya huruf kecil, nombor, titik, sengkang."; return; }
+  if (!editU && !pw) { $("uMsg").textContent = "Kata laluan sementara wajib."; return; }
+  if (pw) { if (pw.length < 8) { $("uMsg").textContent = "Kata laluan sementara sekurang-kurangnya 8 aksara."; return; } d.h = await sha(SALT + ":" + id + ":" + pw); }
+  try { await call("saveUser", d); await load(true); uReset(); toast("Pengguna disimpan."); } catch (x) { $("uMsg").textContent = x.message; }
+};
+
+/* ---------- laporan / cetak / Excel ---------- */
+function paper(title, sub, body, sign) {
+  return '<div class="paper"><div class="kp"><img src="logo.png" alt=""><div><b>MAKTAB RENDAH SAINS MARA ARAU</b>Unit Teknologi Maklumat</div></div><div class="tt">' + esc(title) + '</div><div class="sub">' + esc(sub || "") + "</div>" + body +
+    (sign === false ? "" : '<div class="sg"><div><span></span>Disediakan oleh:<br>Nama:<br>Jawatan:<br>Tarikh:</div><div><span></span>Disahkan oleh:<br>Nama:<br>Jawatan:<br>Tarikh:</div></div>') +
+    '<div class="ft">Dijana oleh e-Aset ICT MRSM Arau pada ' + fd(today()) + "</div></div>";
+}
+function tbl(head, rows) { return "<table><thead><tr>" + head.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + (c && c.h ? c.h : esc(c)) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>"; }
+function preview(html) { $("pvB").innerHTML = html; $("pv").classList.remove("hide"); $("pv").scrollTop = 0; }
+$("pvX").onclick = function () { $("pv").classList.add("hide"); };
+$("pvP").onclick = function () { window.print(); };
+
+var AH = ["Bil", "ID", "Jenis", "Jenama & Model", "No Siri", "No Harta", "Lokasi", "Pengguna", "Tarikh Beli", "Harga (RM)", "Status"];
+function aRow(a, i) { return [i + 1, a.ID, a.JENIS, a.JENAMA_MODEL, a.NO_SIRI, a.NO_HARTA, a.LOKASI, a.PENGGUNA, fd(a.TARIKH_BELI), rm(a.HARGA), a.STATUS || "Aktif"]; }
+var LH = ["Bil", "ID", "Jenis", "Jenama & Model", "No Siri", "No Harta", "Lokasi asal", "Tarikh Lupus", "Sebab", "No Rujukan"];
+function lRow(a, i) { return [i + 1, a.ID, a.JENIS, a.JENAMA_MODEL, a.NO_SIRI, a.NO_HARTA, a.LOKASI, fd(a.TARIKH_LUPUS), a.SEBAB_LUPUS, a.NO_RUJUKAN_LUPUS]; }
+function byLok(A) { var g = {}; A.forEach(function (a) { var k = a.LOKASI || "(Tiada lokasi)"; (g[k] = g[k] || []).push(a); }); return Object.keys(g).sort(function (a, b) { return a.localeCompare(b, "ms"); }).map(function (k) { return [k, g[k]]; }); }
+
+function report(t) {
+  var c = curKit();
+  if (t === "aset" || t === "asetF") {
+    var A = t === "asetF" ? aFilter() : DB.aset.filter(function (a) { return !$("r1L").value || a.LOKASI === $("r1L").value; });
+    var body = byLok(A).map(function (g) { return "<h3>" + esc(g[0]) + " (" + g[1].length + " aset)</h3>" + tbl(AH, g[1].map(aRow)); }).join("");
+    return {title: "SENARAI ASET ICT" + (t === "aset" && $("r1L").value ? " - " + $("r1L").value.toUpperCase() : ""), sub: "Jumlah: " + A.length + " aset", body: body, xh: AH, xr: A.map(aRow)};
+  }
+  if (t === "lupus" || t === "lupusF") {
+    var y = t === "lupus" ? $("r6Y").value : "", L = t === "lupusF" ? lFilter() : DB.lupus.filter(function (a) { return !y || (a.TARIKH_LUPUS || "").slice(0, 4) === y; });
+    return {title: "SENARAI ASET ICT DILUPUS" + (y ? " TAHUN " + y : ""), sub: "Jumlah: " + L.length + " aset", body: tbl(LH, L.map(lRow)), xh: LH, xr: L.map(lRow)};
+  }
+  if (t === "ring") {
+    var J = {}; DB.aset.forEach(function (a) { var k = a.JENIS || "-"; J[k] = J[k] || {a: 0, r: 0, l: 0, n: 0}; J[k][a.STATUS === "Rosak" ? "r" : "a"]++; J[k].n += Number(a.HARGA) || 0; });
+    DB.lupus.forEach(function (a) { var k = a.JENIS || "-"; J[k] = J[k] || {a: 0, r: 0, l: 0, n: 0}; J[k].l++; });
+    var H = ["Jenis", "Aktif", "Rosak", "Jumlah dalam simpanan", "Dilupus", "Nilai perolehan aset dalam simpanan (RM)"], tot = [0, 0, 0, 0, 0];
+    var R = Object.keys(J).sort().map(function (k) { var x = J[k]; tot[0] += x.a; tot[1] += x.r; tot[2] += x.a + x.r; tot[3] += x.l; tot[4] += x.n; return [k, x.a, x.r, x.a + x.r, x.l, rm(x.n)]; });
+    R.push([{h: "<b>JUMLAH</b>"}, tot[0], tot[1], tot[2], tot[3], rm(tot[4])]);
+    return {title: "RINGKASAN ASET ICT", sub: "Sehingga " + fd(today()), body: tbl(H, R), xh: H, xr: R.map(function (r) { return r.map(function (c) { return c && c.h ? "JUMLAH" : c; }); })};
+  }
+  if (t === "pm") {
+    var py = +$("r3Y").value, pk = +$("r3K").value, amap = {}; DB.aset.concat(DB.lupus).forEach(function (a) { amap[a.ID] = a; });
+    var P = DB.pm.filter(function (p) { return +p.TAHUN === py && +p.KITARAN === pk; }).sort(function (a, b) { return (a.LOKASI + a.TARIKH).localeCompare(b.LOKASI + b.TARIKH); });
+    var PH = ["Bil", "Tarikh", "ID", "Jenis", "Jenama & Model", "No Siri", "Lokasi", "Kerja", "Semakan", "Keputusan", "Tindakan / Catatan", "Juruteknik"];
+    var PR = P.map(function (p, i) { var a = amap[p.ID_ASET] || {}; return [i + 1, fd(p.TARIKH), p.ID_ASET, p.JENIS_ASET, a.JENAMA_MODEL || "", p.NO_SIRI, p.LOKASI, p.JENIS_KERJA, p.SEMAKAN, p.KEPUTUSAN, [p.TINDAKAN, p.CATATAN].filter(Boolean).join(" · "), p.JURUTEKNIK]; });
+    var kp = {}; P.forEach(function (p) { kp[p.KEPUTUSAN] = (kp[p.KEPUTUSAN] || 0) + 1; });
+    return {title: "LAPORAN SENGGARAAN PENCEGAHAN (PM) ASET ICT", sub: "Kitaran " + pk + " (" + BULAN[pk - 1] + ") " + py + " · Lokasi dirancang: " + (jadual(py)[pk - 1].LOKASI || "-") + " · " + P.length + " rekod (" + Object.keys(kp).map(function (k) { return k + ": " + kp[k]; }).join(", ") + ")", body: tbl(PH, PR), xh: PH, xr: PR};
+  }
+  if (t === "skt") {
+    var sy = +$("r4Y").value, SH = ["Kitaran", "Bulan", "Lokasi dirancang", "Bil. aset dirancang", "Bil. aset di-PM", "Peratus", "Tarikh siap", "Status"], done = 0;
+    var SR = jadual(sy).map(function (j) {
+      var L = splitL(j.LOKASI), pk = pmIn(sy, j.k), as = DB.aset.filter(function (a) { return L.some(function (l) { return inLok(a, l); }); });
+      var n = Object.keys(pk).length, d = as.filter(function (a) { return pk[a.ID]; }).length, plan = as.length;
+      var last = Object.values(pk).map(function (p) { return p.TARIKH; }).sort().pop() || "";
+      var ok = plan ? d >= plan : n > 0; if (ok) done++;
+      return [j.k, j.BULAN + " " + sy, j.LOKASI || "-", plan || "-", plan ? d : n, plan ? Math.round(100 * d / plan) + "%" : "-", fd(last), ok ? "Siap" : n ? "Sebahagian" : "Belum"];
+    });
+    return {title: "LAPORAN PELAKSANAAN SENGGARAAN PENCEGAHAN (PM) ASET ICT TAHUN " + sy, sub: "Sasaran SKT: 6 kitaran setahun · Kitaran siap: " + done + " / 6", body: tbl(SH, SR), xh: SH, xr: SR};
+  }
+  if (t === "belum") {
+    var by = +$("r5Y").value, pyr = pmIn(by), B = DB.aset.filter(function (a) { return !pyr[a.ID]; });
+    var body2 = byLok(B).map(function (g) { return "<h3>" + esc(g[0]) + " (" + g[1].length + ")</h3>" + tbl(AH, g[1].map(aRow)); }).join("");
+    return {title: "SENARAI ASET ICT BELUM DI-PM TAHUN " + by, sub: B.length + " daripada " + DB.aset.length + " aset", body: body2, xh: AH, xr: B.map(aRow)};
+  }
+}
+function doPrint(t) { var r = report(t); preview(paper(r.title, r.sub, r.body)); }
+function loadXLSX() { return window.XLSX ? Promise.resolve() : new Promise(function (res, rej) { var s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+async function doXls(t) {
+  var r = report(t), name = r.title.replace(/[^A-Za-z0-9 ]/g, "").replace(/\s+/g, "_").slice(0, 60) + ".xlsx";
+  try {
+    await loadXLSX();
+    var ws = XLSX.utils.aoa_to_sheet([[r.title], [r.sub], []].concat([r.xh], r.xr)), wb = XLSX.utils.book_new();
+    ws["!cols"] = r.xh.map(function (h, i) { var m = h.length; r.xr.forEach(function (x) { m = Math.max(m, String(x[i] == null ? "" : x[i]).length); }); return {wch: Math.min(50, m + 2)}; });
+    XLSX.utils.book_append_sheet(wb, ws, "Laporan"); XLSX.writeFile(wb, name);
+  } catch (e) {
+    var csv = [r.xh].concat(r.xr).map(function (row) { return row.map(function (c) { c = String(c == null ? "" : c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(","); }).join("\r\n");
+    var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], {type: "text/csv"})); a.download = name.replace(/xlsx$/, "csv"); a.click();
+  }
+}
+$("v-lap").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; if (b.dataset.r) doPrint(b.dataset.r); if (b.dataset.x) doXls(b.dataset.x); };
+$("aPrn").onclick = function () { doPrint("asetF"); }; $("aXls").onclick = function () { doXls("asetF"); };
+$("lPrn").onclick = function () { doPrint("lupusF"); }; $("lXls").onclick = function () { doXls("lupusF"); };
+
+/* ---------- mula ---------- */
+if (TOKEN) { show("vApp"); call("all", {}).then(function (j) { VER = j.ver; DB = Object.assign(DB, j.data); USER = j.user; go("dash"); }).catch(function (e) { if (TOKEN) { toast(e.message); } else show("vLogin"); }); }
+else show("vLogin");
