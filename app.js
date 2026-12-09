@@ -77,7 +77,7 @@ $("lgo").onclick = async function () {
       $("lpw").value = "";
       if (USER.mustChange) { pendPw = id; show("vPw"); } else enter();
     } else e.textContent = j && j.error === "locked" ? "Terlalu banyak percubaan. Cuba lagi selepas 10 minit." : j && j.error === "server" ? "Ralat pelayan: " + (j.msg || "") : "ID atau kata laluan salah.";
-  } catch (x) { e.textContent = x.message.indexOf("API") >= 0 ? x.message : "Tidak dapat menghubungi pelayan. Semak sambungan internet."; }
+  } catch (x) { e.textContent = x.message.indexOf("API") >= 0 ? x.message : "Tidak dapat menghubungi pelayan (" + x.message + "). Cuba Ctrl+F5 atau semak sambungan internet."; }
   this.disabled = false;
 };
 $("lpw").onkeydown = function (ev) { if (ev.key === "Enter") $("lgo").click(); };
