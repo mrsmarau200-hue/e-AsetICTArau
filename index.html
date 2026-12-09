@@ -135,15 +135,24 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
    <div class="card"><h2>Senarai pelupusan</h2><label>Tahun lupus</label><select id="r6Y"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="lupus">Cetak</button><button class="b2" data-x="lupus">Excel</button></div></div>
   </div></div>
   <!-- KATA LALUAN -->
-  <div id="v-kl" class="hide"><h2 class="dt">Kata Laluan Peranti &amp; Sistem</h2><p class="small" id="klMsg" style="margin-top:-6px">Hanya pentadbir boleh lihat menu ini. Kata laluan disorok sehingga butang Tunjuk ditekan.</p>
-   <div id="klBody">
+  <div id="v-kl" class="hide"><h2 class="dt">Kata Laluan Peranti &amp; Sistem</h2>
+   <div class="card" id="klLock"><h2 id="klLockT">Buka peti kata laluan</h2>
+    <p class="small" id="klLockP">Masukkan kata laluan induk. Semua kata laluan dienkrip dalam pelayar ini. Google Sheet hanya simpan teks yang telah dienkrip.</p>
+    <div class="row"><div><label>Kata laluan induk</label><input type="password" id="klM1" autocomplete="off"></div><div id="klM2w" class="hide"><label>Ulang kata laluan induk</label><input type="password" id="klM2" autocomplete="off"></div></div>
+    <button class="btn" id="klOpen">Buka</button><div class="msg" id="klMsg"></div></div>
+   <div id="klBody" class="hide">
     <div class="card"><div class="bar"><div style="flex:2;min-width:200px"><label>Carian</label><input id="klq" placeholder="Item, IP, username..."></div><div><label>Kategori</label><select id="klk"></select></div></div>
-     <div class="bar" style="margin:0"><button class="btn" style="margin:0" id="klAdd">+ Tambah</button><span class="small" id="klCnt" style="margin-left:auto"></span></div></div>
+     <div class="bar" style="margin:0"><button class="btn" style="margin:0" id="klAdd">+ Tambah</button><button class="b2" id="klImp">Import pukal</button><button class="b2" id="klRekey">Tukar kata laluan induk</button><button class="b2" id="klLockB">&#128274; Kunci</button><span class="small" id="klCnt" style="margin-left:auto"></span></div></div>
     <div class="card hide" id="klF"><h2 id="klFh">Tambah</h2>
      <div class="row3"><div><label>Item *</label><input id="kItem"></div><div><label>Kategori</label><input id="kKat" list="lKl"></div><div><label>IP / URL</label><input id="kIp"></div></div>
      <div class="row"><div><label>Username</label><input id="kUser" autocomplete="off"></div><div><label>Kata laluan</label><input id="kPass" autocomplete="off"></div></div>
      <label>Catatan</label><textarea id="kNote" rows="2"></textarea>
      <div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" id="kSave">Simpan</button><button class="b2" id="kCan">Batal</button><button class="b2 red hide" id="kDel">Padam</button></div><div class="msg" id="kMsg"></div></div>
+    <div class="card hide" id="klI"><h2>Import pukal</h2><p class="small">Satu baris satu rekod, pisahkan lajur dengan tanda | iaitu: Item | Kategori | IP/URL | Username | Kata laluan | Catatan. Boleh juga tampal terus dari Excel (lajur dipisahkan tab). Baris bermula # diabaikan.</p>
+     <textarea id="kImpT" rows="10" style="font-family:monospace"></textarea><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" id="kImpGo">Enkrip &amp; simpan</button><button class="b2" id="kImpCan">Batal</button></div><div class="msg" id="kImpMsg"></div></div>
+    <div class="card hide" id="klR"><h2>Tukar kata laluan induk</h2><p class="small">Semua rekod akan dienkrip semula dengan kata laluan induk baharu.</p>
+     <div class="row"><div><label>Kata laluan induk baharu</label><input type="password" id="kR1" autocomplete="off"></div><div><label>Ulang</label><input type="password" id="kR2" autocomplete="off"></div></div>
+     <div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" id="kRGo">Tukar</button><button class="b2" id="kRCan">Batal</button></div><div class="msg" id="kRMsg"></div></div>
     <div class="card wrap"><table><thead><tr><th>Item</th><th>IP / URL</th><th>Username</th><th>Kata laluan</th><th>Catatan</th><th></th></tr></thead><tbody id="klT"></tbody></table></div>
    </div><datalist id="lKl"></datalist></div>
   <!-- PENGGUNA -->
@@ -188,6 +197,6 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 
 <div id="pv" class="hide"><div class="tb"><button class="hbtn" id="pvP">Cetak / Simpan PDF</button><button class="b2" id="pvX">Tutup</button></div><div id="pvB"></div></div>
 <div class="toast hide" id="toast"></div>
-<script src="app.js?v=20261209j"></script>
+<script src="app.js?v=20261209k"></script>
 </body>
 </html>
