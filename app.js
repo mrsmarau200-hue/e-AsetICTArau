@@ -102,7 +102,7 @@ function show(id) { ["vLogin", "vPw", "vApp"].forEach(function (v) { $(v).classL
 function enter() { show("vApp"); go("dash"); load(true).catch(function (e) { toast(e.message); }); }
 function logout(lost) {
   if (TOKEN && !lost) api({action: "logout", token: TOKEN}).catch(function () {});
-  TOKEN = ""; USER = null; VER = ""; P3.ok = false; P3.staf = []; P3.nilai = []; P3.edit = null; KL.key = null; KL.dec = {}; KL.loaded = false; KL.rows = []; try { sessionStorage.removeItem("tok"); } catch (e) {}
+  TOKEN = ""; USER = null; VER = ""; P3.ok = false; P3.err = 0; P3.staf = []; P3.nilai = []; P3.edit = null; KL.key = null; KL.dec = {}; KL.loaded = false; KL.rows = []; try { sessionStorage.removeItem("tok"); } catch (e) {}
   show("vLogin"); if (lost) toast("Sesi tamat. Sila log masuk semula.");
 }
 $("hout").onclick = $("sout").onclick = function () { logout(false); };
@@ -122,16 +122,18 @@ function kat(a) { return a.KATEGORI || KAT_MAP[String(a.JENIS || "").trim()] || 
 var VIEW = "dash";
 function go(v) {
   VIEW = v;
-  ["dash", "aset", "pm", "ip", "lupus", "lap", "p3p", "kl", "usr"].forEach(function (x) { $("v-" + x).classList.toggle("hide", x !== v); });
-  Array.from($("nav").children).forEach(function (a) { a.classList.toggle("on", a.dataset.v === v); });
+  ["dash", "aset", "pm", "ip", "lupus", "lap", "p3p", "sku", "kl", "usr"].forEach(function (x) { $("v-" + x).classList.toggle("hide", x !== v); });
+  $("nav").querySelectorAll("a").forEach(function (a) { a.classList.toggle("on", a.dataset.v === v); });
+  var on = $("nav").querySelector('a[data-v="' + v + '"]'), g = on && on.closest(".grp"); if (g) g.classList.remove("shut");
+  if (window.innerWidth < 900) $("nav").querySelectorAll(".grp").forEach(function (x) { if (x !== g) x.classList.add("shut"); });
   render();
 }
-$("nav").onclick = function (e) { var a = e.target.closest("a"); if (a) go(a.dataset.v); };
+$("nav").onclick = function (e) { var h = e.target.closest(".grp>b"); if (h) { h.parentNode.classList.toggle("shut"); return; } var a = e.target.closest("a"); if (a) go(a.dataset.v); };
 document.addEventListener("visibilitychange", function () { if (!document.hidden && TOKEN && USER && !USER.mustChange) load(false).catch(function () {}); });
 
 function render() {
   if (!USER) return;
-  $("navUsr").classList.toggle("hide", USER.peranan !== "pentadbir"); $("navKl").classList.toggle("hide", USER.peranan !== "pentadbir"); $("navP3p").classList.toggle("hide", USER.peranan !== "pentadbir");
+  $("navMyp").classList.toggle("hide", USER.peranan !== "pentadbir"); $("navAdm").classList.toggle("hide", USER.peranan !== "pentadbir");
   var J = uniq(DB.aset.map(function (a) { return a.JENIS; })), L = uniq(DB.aset.map(function (a) { return a.LOKASI; }));
   var ak = $("ak").value; opts($("ak"), KATS.filter(function (k) { return DB.aset.some(function (a) { return kat(a) === k; }); }), "Semua kategori", 1);
   opts($("aj"), ak ? uniq(DB.aset.filter(function (a) { return kat(a) === $("ak").value; }).map(function (a) { return a.JENIS; })) : J, "Semua jenis", 1); opts($("al"), L, "Semua lokasi", 1); opts($("r1L"), L, "Semua lokasi", 1);
@@ -623,7 +625,7 @@ $("uSave").onclick = async function () {
 };
 
 /* ---------- P3P / Nilai Sepunya (Google Sheet berasingan) ---------- */
-var P3 = {staf: [], nilai: [], ok: false, busy: false, tab: "rek", edit: null, sEdit: null};
+var P3 = {staf: [], nilai: [], ok: false, busy: false, err: 0, tab: "rek", edit: null, sEdit: null};
 var P3KAT = ["Pengurusan Tertinggi", "Ketua Jabatan", "Guru", "Staf"];
 function p3S(id) { return P3.staf.find(function (s) { return s.ID === id; }); }
 function p3Nm(id, g) { var s = p3S(id); return s ? s.NAMA + (g && s.GRED ? " (" + s.GRED + ")" : "") : (id || ""); }
@@ -634,12 +636,13 @@ function p3Rek() { var y = p3Y(); return P3.nilai.filter(function (n) { return +
 async function p3Load() {
   if (P3.busy) return; P3.busy = true; $("p3Info").textContent = "Memuatkan data P3P...";
   try { var j = await call("p3p"); P3.staf = j.staf || []; P3.nilai = j.nilai || []; P3.ok = true; $("p3Info").textContent = "Data P3P disimpan dalam Google Sheet berasingan."; }
-  catch (e) { $("p3Info").textContent = "Gagal muat: " + e.message; }
+  catch (e) { P3.err = 1; $("p3Info").textContent = e.message === "bad" ? "Apps Script belum dikemas kini. Tampal Code.gs baharu dan Deploy > New version, kemudian tekan Muat semula." : "Gagal muat: " + e.message + ". Tekan Muat semula."; }
   P3.busy = false; if (VIEW === "p3p") rP3p();
 }
 function rP3p() {
-  if (!P3.ok) { if (!P3.busy) p3Load(); return; }
-  var y0 = new Date().getFullYear(), ys = uniq([y0, y0 - 1, y0 + 1].concat(P3.nilai.map(function (n) { return +n.TAHUN; }))).sort(function (a, b) { return b - a; });
+  var y0 = new Date().getFullYear(); if (!$("p3Y").options.length) { opts($("p3Y"), [y0 + 1, y0, y0 - 1].map(String)); $("p3Y").value = String(y0); }
+  if (!P3.ok) { if (!P3.busy && !P3.err) p3Load(); return; }
+  var y1 = new Date().getFullYear(), ys = uniq([y0, y0 - 1, y0 + 1].concat(P3.nilai.map(function (n) { return +n.TAHUN; }))).sort(function (a, b) { return b - a; });
   var yv = $("p3Y").value; opts($("p3Y"), ys.map(String)); $("p3Y").value = yv || String(y0);
   $("p3Tabs").querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b.dataset.t === P3.tab); });
   $("p3T-rek").classList.toggle("hide", P3.tab !== "rek"); $("p3T-stf").classList.toggle("hide", P3.tab !== "stf");
@@ -707,7 +710,7 @@ function p3Staf() {
 function p3sReset() { P3.sEdit = null; $("p3SH").textContent = "Tambah staf / guru"; ["p3sNama", "p3sKp", "p3sGred", "p3sJw", "p3sJb"].forEach(function (x) { $(x).value = ""; }); $("p3sKat").value = "Guru"; $("p3sPer").value = ""; $("p3sSt").value = "Aktif"; $("p3sCan").classList.add("hide"); $("p3sMsg").textContent = ""; }
 function p3sData(s) { return {ID: s.ID, NAMA: s.NAMA, NO_KP: s.NO_KP, GRED: s.GRED, KATEGORI: s.KATEGORI, PERANAN: s.PERANAN, JAWATAN: s.JAWATAN, JABATAN: s.JABATAN, STATUS: s.STATUS}; }
 $("p3Y").onchange = function () { p3Clear(); $("p3Bl").classList.add("hide"); rP3p(); };
-$("p3Re").onclick = function () { P3.ok = false; p3Load(); };
+$("p3Re").onclick = function () { P3.ok = false; P3.err = 0; p3Load(); };
 $("p3Tabs").onclick = function (e) { var b = e.target.closest("button"); if (b) { P3.tab = b.dataset.t; rP3p(); } };
 $("p3Stats").onclick = function (e) { var c = e.target.closest(".st"); if (c && c.dataset.s === "bl") p3Belum(); if (c && c.dataset.s === "ok") { P3.tab = "rek"; rP3p(); $("p3B").scrollIntoView({behavior: "smooth"}); } };
 $("p3BlX").onclick = function () { $("p3Bl").classList.add("hide"); };

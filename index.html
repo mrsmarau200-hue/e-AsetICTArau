@@ -48,6 +48,8 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 .sl a,.sf a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#e9f5ee;cursor:pointer;font-weight:600;font-size:14px;text-decoration:none}
 .sl a:hover,.sf a:hover{background:rgba(255,255,255,.12)}.sl a.on{background:#fff;color:#14573b}
 .sl i{margin-left:auto;background:#f5b335;color:#3a2a00;border-radius:99px;font-style:normal;font-size:11px;padding:1px 8px}
+.grp>b{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:14px;color:#e9f5ee;user-select:none}.grp>b:hover{background:rgba(255,255,255,.12)}.grp>b:after{content:"\25BE";margin-left:auto;opacity:.7;transition:transform .15s}.grp.shut>b:after{transform:rotate(-90deg)}
+.gs{display:flex;flex-direction:column;gap:2px;margin:0 0 4px 14px;padding-left:8px;border-left:1px solid rgba(255,255,255,.22)}.grp.shut .gs{display:none}.gs a{padding:8px 12px!important;font-size:13.5px!important}
 .sf{margin-top:auto;border-top:1px solid rgba(255,255,255,.18);padding-top:10px}
 .dt{font-size:20px;margin:2px 0 12px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
@@ -80,7 +82,7 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 .paper .sg{display:flex;justify-content:space-between;margin-top:40px;page-break-inside:avoid}.paper .sg div{width:40%}.paper .sg span{display:block;border-bottom:1px dotted #000;height:40px;margin-bottom:4px}
 .paper tr{page-break-inside:avoid}.paper .ft{margin-top:10px;font-size:9px;color:#555}
 @media print{body>*:not(#pv){display:none!important}#pv{position:static;background:#fff;padding:0;overflow:visible}#pv .tb{display:none}.paper{margin:0;max-width:none;padding:0}@page{size:A4 landscape;margin:10mm}}
-@media(max-width:900px){.dash{grid-template-columns:minmax(0,1fr)}.side{position:static;min-height:0;padding:10px}.sl{flex-direction:row;flex-wrap:wrap}.sl a{padding:7px 10px;font-size:13px}.sf{flex-direction:row;margin-top:0}.brand{display:none}.row{grid-template-columns:1fr}.kv{grid-template-columns:120px 1fr}header{padding:10px 12px}main{padding:0 10px 30px}.hlogo{height:44px}}
+@media(max-width:900px){.dash{grid-template-columns:minmax(0,1fr)}.side{position:static;min-height:0;padding:10px}.sl{flex-direction:row;flex-wrap:wrap}.grp{flex-basis:100%}.gs{flex-direction:row;flex-wrap:wrap;margin-left:6px}.sl a{padding:7px 10px;font-size:13px}.sf{flex-direction:row;margin-top:0}.brand{display:none}.row{grid-template-columns:1fr}.kv{grid-template-columns:120px 1fr}header{padding:10px 12px}main{padding:0 10px 30px}.hlogo{height:44px}}
 </style>
 </head>
 <body>
@@ -90,7 +92,10 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 <section id="vPw" class="hide"><div class="card lpw"><h2>Tukar Kata Laluan</h2><p class="small">Sila tetapkan kata laluan baharu sebelum meneruskan. Sekurang-kurangnya 10 aksara, ada huruf besar, huruf kecil dan nombor.</p><label>Kata laluan baharu</label><input id="np1" type="password" autocomplete="new-password"><label>Ulang kata laluan baharu</label><input id="np2" type="password" autocomplete="new-password"><button class="btn w" id="npok">Simpan &amp; Masuk</button><div class="msg" id="nperr"></div></div></section>
 <section id="vApp" class="hide"><div class="dash">
  <aside class="side"><div class="brand"><img src="logo.png" alt="MRSM" class="slogo"><div><b>MRSM Arau</b><small>Unit ICT</small></div></div>
-  <nav class="sl" id="nav"><a data-v="dash">&#128202; Papan Pemuka</a><a data-v="aset">&#128187; Senarai Aset</a><a data-v="pm">&#128295; Senggaraan (PM)</a><a data-v="ip">&#127760; Rangkaian &amp; IP</a><a data-v="lupus">&#128465; Pelupusan</a><a data-v="lap">&#128424; Laporan</a><a data-v="p3p" id="navP3p" class="hide">&#128203; P3P Nilai Sepunya</a><a data-v="kl" id="navKl" class="hide">&#128273; Kata Laluan</a><a data-v="usr" id="navUsr" class="hide">&#128100; Pengguna</a></nav>
+  <nav class="sl" id="nav"><a data-v="dash">&#128202; Papan Pemuka</a>
+   <div class="grp" data-g="aset"><b>&#128187; Aset ICT</b><div class="gs"><a data-v="aset">Senarai Aset</a><a data-v="pm">Senggaraan (PM)</a><a data-v="ip">Rangkaian &amp; IP</a><a data-v="lupus">Pelupusan</a><a data-v="lap">Laporan</a></div></div>
+   <div class="grp hide" data-g="myp" id="navMyp"><b>&#127919; MyPerformance</b><div class="gs"><a data-v="p3p">P3P Nilai Sepunya</a><a data-v="sku">SKU Agensi</a></div></div>
+   <div class="grp hide" data-g="adm" id="navAdm"><b>&#128737; Pentadbiran</b><div class="gs"><a data-v="kl">Kata Laluan</a><a data-v="usr">Pengguna</a></div></div></nav>
   <div class="sf"><a id="sout">&#128682; Log Keluar</a></div></aside>
  <div style="min-width:0">
   <!-- PAPAN PEMUKA -->
@@ -166,6 +171,9 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
     <div class="card"><div class="bar"><div style="flex:2;min-width:200px"><label>Carian</label><input id="p3sq" placeholder="Nama, gred, jabatan, no. KP..."></div><div><label>Kategori</label><select id="p3sK"><option value="">Semua</option><option>Guru</option><option>Staf</option></select></div><div><label>Status</label><select id="p3sS"><option value="">Semua</option><option>Aktif</option><option>Tidak Aktif</option></select></div></div>
      <div class="wrap"><table><thead><tr><th>Nama</th><th>No. KP</th><th>Gred</th><th>Kategori</th><th>Peranan</th><th>Jabatan</th><th>Status</th><th></th></tr></thead><tbody id="p3sB"></tbody></table></div><div class="small" id="p3sCnt" style="margin-top:6px"></div></div>
    </div></div>
+  <!-- SKU AGENSI -->
+  <div id="v-sku" class="hide"><h2 class="dt">SKU Agensi</h2>
+   <div class="card"><h2>Modul ini belum dibina</h2><p class="small" style="margin:0">Selenggara SKU (Sasaran Kerja Utama) agensi untuk MyPerformance akan diletakkan di sini.</p></div></div>
   <!-- KATA LALUAN -->
   <div id="v-kl" class="hide"><h2 class="dt">Kata Laluan Peranti &amp; Sistem</h2>
    <div class="card" id="klLock"><h2 id="klLockT">Buka peti kata laluan</h2>
@@ -232,6 +240,6 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 
 <div id="pv" class="hide"><div class="tb"><button class="hbtn" id="pvP">Cetak / Simpan PDF</button><button class="b2" id="pvX">Tutup</button></div><div id="pvB"></div></div>
 <div class="toast hide" id="toast"></div>
-<script src="app.js?v=20261210d"></script>
+<script src="app.js?v=20261210e"></script>
 </body>
 </html>
