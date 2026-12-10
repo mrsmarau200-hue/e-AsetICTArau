@@ -103,7 +103,8 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
    <div class="card wrap"><table><thead><tr><th>ID</th><th>Jenis</th><th>Jenama &amp; Model</th><th>No Siri</th><th>No Harta</th><th>Lokasi / Pengguna</th><th>PM terakhir</th><th>Status</th></tr></thead><tbody id="aBody"></tbody></table><div class="more"><button class="b2 hide" id="aMore">Tunjuk lagi</button></div></div></div>
   <!-- PM -->
   <div id="v-pm" class="hide"><h2 class="dt">Senggaraan Pencegahan (PM)</h2>
-   <div class="card"><h2>Rekod PM ikut bilik</h2><p class="small" style="margin-top:0">Pilih lokasi, tanda aset yang sudah di-PM, isi semakan sekali dan simpan. Keputusan dan catatan boleh diubah untuk setiap aset.</p>
+   <div class="card"><h2>Rekod PM ikut bilik</h2><p class="small" style="margin-top:0">Pilih lokasi atau cari aset, tanda aset yang sudah di-PM, isi semakan sekali dan simpan. Keputusan dan catatan boleh diubah untuk setiap aset.</p>
+    <div style="display:flex;gap:8px;align-items:end;margin-bottom:10px"><div style="flex:1"><label>Cari aset (ID, no. siri, no. harta, pengguna atau jenama)</label><input id="pQ" type="search" placeholder="cth: 4CE215B695 atau 2969"></div><button class="btn" id="pQb" style="margin:0">Cari</button></div>
     <div class="row3"><div><label>Lokasi</label><select id="pL"></select></div><div><label>Tarikh</label><input type="date" id="pD"></div><div><label>Jenis kerja</label><select id="pJ"><option>PM</option><option>Pembaikan</option></select></div><div><label>Juruteknik / pembekal</label><input id="pT"></div></div>
     <div id="pCk"></div>
     <div class="wrap" style="margin-top:10px"><table><thead><tr><th><input type="checkbox" id="pAll" style="width:auto"></th><th>Aset</th><th>Kitaran ini</th><th>Keputusan</th><th>Tindakan / catatan</th></tr></thead><tbody id="pBody"></tbody></table></div>
@@ -201,6 +202,6 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 
 <div id="pv" class="hide"><div class="tb"><button class="hbtn" id="pvP">Cetak / Simpan PDF</button><button class="b2" id="pvX">Tutup</button></div><div id="pvB"></div></div>
 <div class="toast hide" id="toast"></div>
-<script src="app.js?v=20261209n"></script>
+<script src="app.js?v=20261210a"></script>
 </body>
 </html>

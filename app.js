@@ -536,16 +536,24 @@ function rPM() {
 }
 function pmRows() {
   var l = $("pL").value, d = $("pD").value || today(), k = kit(d) || curKit(), pk = pmIn(k.y, k.k);
-  var A = l ? DB.aset.filter(function (a) { return inLok(a, l); }) : [];
+  var q = $("pQ").value.trim().toLowerCase(), cari = q.length >= 2;
+  var A = (l || cari) ? DB.aset.filter(function (a) {
+    if (l && !inLok(a, l)) return false;
+    return !cari || [a.ID, a.NO_SIRI, a.NO_HARTA, a.NO_SIRI_MONITOR, a.PENGGUNA, a.JENAMA_MODEL, a.JENIS, a.HOSTNAME].join(" ").toLowerCase().indexOf(q) >= 0;
+  }) : [];
+  if (cari && !l) A = A.slice(0, 50);
   var G = uniq(A.map(function (a) { return grp(a.JENIS); }));
   $("pCk").innerHTML = A.length ? ckHtml(G, "pck") : "";
   $("pBody").innerHTML = A.map(function (a) {
     var p = pk[a.ID];
-    return '<tr><td><input type="checkbox" style="width:auto" data-pa="' + esc(a.ID) + '"' + (p ? "" : " checked") + "></td><td>" + esc(a.ID + " · " + a.JENIS + " " + (a.JENAMA_MODEL || "")) + '<div class="small">' + esc(a.NO_SIRI || "") + (a.STATUS === "Rosak" ? " · Rosak" : "") + "</div></td><td>" + (p ? '<span class="tag t-ok">Sudah ' + fd(p.TARIKH) + "</span>" : '<span class="tag t-amb">Belum</span>') + '</td><td><select data-pk="' + esc(a.ID) + '" style="min-width:120px"><option>Baik</option><option>Ada masalah</option><option>Rosak</option></select></td><td><input data-pc="' + esc(a.ID) + '" placeholder="Pilihan"></td></tr>';
-  }).join("") || '<tr><td colspan="5" class="small">' + (l ? "Tiada aset aktif di lokasi ini." : "Pilih lokasi dahulu.") + "</td></tr>";
+    return '<tr><td><input type="checkbox" style="width:auto" data-pa="' + esc(a.ID) + '"' + (p || (cari && !l && A.length > 1) ? "" : " checked") + "></td><td>" + esc(a.ID + " · " + a.JENIS + " " + (a.JENAMA_MODEL || "")) + '<div class="small">' + esc([a.NO_SIRI, a.NO_HARTA, (cari && !l) ? a.LOKASI : "", a.PENGGUNA].filter(Boolean).join(" · ")) + (a.STATUS === "Rosak" ? " · Rosak" : "") + "</div></td><td>" + (p ? '<span class="tag t-ok">Sudah ' + fd(p.TARIKH) + "</span>" : '<span class="tag t-amb">Belum</span>') + '</td><td><select data-pk="' + esc(a.ID) + '" style="min-width:120px"><option>Baik</option><option>Ada masalah</option><option>Rosak</option></select></td><td><input data-pc="' + esc(a.ID) + '" placeholder="Pilihan"></td></tr>';
+  }).join("") || '<tr><td colspan="5" class="small">' + (cari ? "Tiada aset sepadan dengan carian." : l ? "Tiada aset aktif di lokasi ini." : "Pilih lokasi atau cari aset dahulu.") + "</td></tr>";
   $("pAll").checked = false; $("pMsg").textContent = "";
 }
 $("pL").onchange = $("pD").onchange = pmRows;
+$("pQb").onclick = pmRows;
+$("pQ").onkeydown = function (e) { if (e.key === "Enter") pmRows(); };
+$("pQ").oninput = function () { if (!this.value.trim()) pmRows(); };
 $("pAll").onchange = function () { var v = this.checked; document.querySelectorAll("[data-pa]").forEach(function (c) { c.checked = v; }); };
 $("pSave").onclick = async function () {
   var ids = Array.from(document.querySelectorAll("[data-pa]:checked")).map(function (c) { return c.dataset.pa; });
