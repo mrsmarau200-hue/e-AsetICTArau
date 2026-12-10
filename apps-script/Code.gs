@@ -14,8 +14,10 @@ var STAF_TAB = 'STAF';
 var P3P_SHEET_ID = '1OoykvucMbX3fXKSl5GTyAcSgbAnB9l2SF565VAjKQOA';
 var P3P_COLS = {
   STAF: ['ID','NAMA','NO_KP','GRED','KATEGORI','PERANAN','JAWATAN','JABATAN','NO_GAJI','STATUS','DIKEMASKINI'],
-  PENILAIAN: ['ID','TAHUN','PYD','PPP','PPP_KAT','PRS2','PRS2_KAT','PRS3','PRS3_KAT','TARIKH','OLEH']
+  PENILAIAN: ['ID','TAHUN','PYD','PPP','PPP_KAT','PRS2','PRS2_KAT','PRS3','PRS3_KAT','TARIKH','OLEH'],
+  TETAPAN: ['TAHUN','BIL_PRS2','BIL_PRS3']
 };
+// PRS2/PRS3 boleh lebih dari seorang: disimpan sebagai ID dipisah koma (kategori juga dipisah koma).
 
 var COLS = {
   ASET: ['ID','NO_HARTA','NO_SIRI','JENIS','JENAMA_MODEL','MODEL_MONITOR','NO_SIRI_MONITOR','LOKASI','PENGGUNA','PEROLEHAN',
@@ -165,6 +167,7 @@ function route_(q) {
     case 'p3p': return admin_(u) || p3p_(u);
     case 'p3pSave': return admin_(u) || locked_(function () { return p3pSave_(u, q.data || {}); });
     case 'p3pDel': return admin_(u) || locked_(function () { return p3pDel_(u, q); });
+    case 'p3pSet': return admin_(u) || locked_(function () { return p3pSet_(u, q.data || {}); });
     case 'p3pStaf': return admin_(u) || locked_(function () { return p3pStaf_(u, q.data || {}); });
     case 'logout': CacheService.getScriptCache().remove('t_' + q.token); return {ok:true};
   }
@@ -539,22 +542,42 @@ function p3pSeed_(st) {
 function p3p_(u) {
   var st = p3pSh_('STAF');
   if (st.getLastRow() < 2) p3pSeed_(st);
-  return {ok:true, staf:read_(st).filter(function (r) { return r.ID; }), nilai:read_(p3pSh_('PENILAIAN')).filter(function (r) { return r.ID; })};
+  return {ok:true, staf:read_(st).filter(function (r) { return r.ID; }), nilai:read_(p3pSh_('PENILAIAN')).filter(function (r) { return r.ID; }),
+    tetapan:read_(p3pSh_('TETAPAN')).filter(function (r) { return r.TAHUN; })};
 }
 var P3P_KAT = {'Pengurusan Tertinggi':1, 'Ketua Jabatan':1, 'Guru':1, 'Staf':1};
+function p3pBil_(y) {
+  // Lalai: 2026 ke bawah 3 PRS2 + 3 PRS3, 2027 ke atas 1 + 1. Boleh ditukar dalam tab TETAPAN.
+  var t = read_(p3pSh_('TETAPAN')).filter(function (r) { return Number(r.TAHUN) === y; })[0], d = y <= 2026 ? 3 : 1;
+  return {prs2: t ? Number(t.BIL_PRS2) || d : d, prs3: t ? Number(t.BIL_PRS3) || d : d};
+}
+function p3pSet_(u, d) {
+  var y = Number(d.TAHUN), a = Number(d.BIL_PRS2), b = Number(d.BIL_PRS3), sh = p3pSh_('TETAPAN');
+  if (!(y >= 2020 && y <= 2100) || !(a >= 1 && a <= 5) || !(b >= 1 && b <= 5)) return {ok:false, error:'Tetapan tidak sah'};
+  var o = {TAHUN:y, BIL_PRS2:a, BIL_PRS3:b}, rows = read_(sh), r = 0;
+  for (var i = 0; i < rows.length; i++) if (Number(rows[i].TAHUN) === y) { r = i + 2; break; }
+  if (r) setObj_(sh, r, o); else appendObj_(sh, o);
+  log_(u.id, 'p3p tetapan', String(y), a + '/' + b); return {ok:true};
+}
+function p3pList_(v) { return (Array.isArray(v) ? v : String(v || '').split(',')).map(function (x) { return String(x).trim(); }); }
 function p3pSave_(u, d) {
   var y = Number(d.TAHUN), sh = p3pSh_('PENILAIAN'), st = p3pSh_('STAF'), ids = {};
   read_(st).forEach(function (r) { ids[r.ID] = r; });
   if (!(y >= 2020 && y <= 2100)) return {ok:false, error:'Tahun tidak sah'};
+  var n = p3pBil_(y), kat = function (k) { return P3P_KAT[k] ? k : ''; };
+  var p2 = p3pList_(d.PRS2), k2 = p3pList_(d.PRS2_KAT), p3 = p3pList_(d.PRS3), k3 = p3pList_(d.PRS3_KAT);
+  var prs2 = [], kat2 = [], prs3 = [], kat3 = [];
+  p2.forEach(function (x, i) { if (x) { prs2.push(x); kat2.push(kat(k2[i])); } });
+  p3.forEach(function (x, i) { if (x) { prs3.push(x); kat3.push(kat(k3[i])); } });
   if (!ids[d.PYD]) return {ok:false, error:'Pilih PYD'};
   if (!ids[d.PPP]) return {ok:false, error:'Pilih PPP'};
-  if (!ids[d.PRS2]) return {ok:false, error:'Pilih PRS2'};
-  if (d.PRS3 && !ids[d.PRS3]) return {ok:false, error:'PRS3 tidak sah'};
-  var p = [d.PPP, d.PRS2, d.PRS3].filter(String);
-  if (p.indexOf(d.PYD) >= 0) return {ok:false, error:'PYD tidak boleh menilai diri sendiri'};
-  if (p.length !== new Set(p).size) return {ok:false, error:'Penilai tidak boleh berulang'};
-  ['PPP_KAT','PRS2_KAT','PRS3_KAT'].forEach(function (k) { if (!P3P_KAT[d[k]]) d[k] = ''; });
-  var o = {TAHUN:y, PYD:d.PYD, PPP:d.PPP, PPP_KAT:d.PPP_KAT, PRS2:d.PRS2, PRS2_KAT:d.PRS2_KAT, PRS3:d.PRS3 || '', PRS3_KAT:d.PRS3 ? d.PRS3_KAT : '', TARIKH:new Date(), OLEH:u.nama || u.id};
+  if (prs2.length !== n.prs2) return {ok:false, error:'Tahun ' + y + ' perlukan ' + n.prs2 + ' PRS2'};
+  if (prs3.length > n.prs3) return {ok:false, error:'Tahun ' + y + ' maksimum ' + n.prs3 + ' PRS3'};
+  var all = [d.PPP].concat(prs2, prs3);
+  if (all.some(function (x) { return !ids[x]; })) return {ok:false, error:'Nama penilai tidak sah'};
+  if (all.indexOf(d.PYD) >= 0) return {ok:false, error:'PYD tidak boleh menilai diri sendiri'};
+  if (all.length !== new Set(all).size) return {ok:false, error:'Penilai tidak boleh berulang'};
+  var o = {TAHUN:y, PYD:d.PYD, PPP:d.PPP, PPP_KAT:kat(d.PPP_KAT), PRS2:prs2.join(','), PRS2_KAT:kat2.join(','), PRS3:prs3.join(','), PRS3_KAT:kat3.join(','), TARIKH:new Date(), OLEH:u.nama || u.id};
   var rows = read_(sh), r = 0;
   for (var i = 0; i < rows.length; i++) if (Number(rows[i].TAHUN) === y && rows[i].PYD === d.PYD) { r = i + 2; o.ID = rows[i].ID; break; }
   if (r) setObj_(sh, r, o);

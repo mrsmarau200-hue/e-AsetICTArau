@@ -146,16 +146,14 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
   </div></div>
   <!-- P3P NILAI SEPUNYA -->
   <div id="v-p3p" class="hide"><h2 class="dt">P3P &middot; Penilaian Nilai Sepunya</h2>
-   <div class="card"><div class="bar" style="margin:0"><div style="flex:none;min-width:130px"><label>Tahun penilaian</label><select id="p3Y"></select></div><button class="b2" id="p3Re">Muat semula</button><span class="small" id="p3Info" style="margin-left:auto">Data P3P disimpan dalam Google Sheet berasingan.</span></div></div>
+   <div class="card"><div class="bar" style="margin:0"><div style="flex:none;min-width:130px"><label>Tahun penilaian</label><select id="p3Y"></select></div><div style="flex:none;min-width:110px"><label>Bil. PRS2</label><select id="p3B2"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div><div style="flex:none;min-width:110px"><label>Bil. PRS3 (maks.)</label><select id="p3B3"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div><button class="b2" id="p3SetB">Simpan tetapan tahun</button><button class="b2" id="p3Re">Muat semula</button><span class="small" id="p3Info" style="margin-left:auto">Data P3P disimpan dalam Google Sheet berasingan.</span></div></div>
    <div class="stats" id="p3Stats"></div>
    <div class="card hide" id="p3Bl"><div class="hd" style="display:flex;justify-content:space-between"><h2 id="p3BlH" style="margin:0">Belum selesai</h2><button class="x" id="p3BlX">&times;</button></div><div class="wrap"><table><thead><tr><th>Bil</th><th>Nama</th><th>Gred</th><th>Kategori</th><th>Jabatan</th><th></th></tr></thead><tbody id="p3BlB"></tbody></table></div></div>
    <div class="tabs" id="p3Tabs"><button data-t="rek" class="on">Rekod Penilaian</button><button data-t="stf">Pengurusan Nama Staf / Guru</button></div>
    <div id="p3T-rek">
-    <div class="card"><h2 id="p3FH">Daftar PYD dan Penilai</h2><p class="small" style="margin-top:0">Pilih PYD, kemudian pilih kategori dan nama penilai. PRS3 adalah pilihan. Satu PYD satu rekod setahun; simpan semula akan mengemas kini rekod sedia ada.</p>
+    <div class="card"><h2 id="p3FH">Daftar PYD dan Penilai</h2><p class="small" style="margin-top:0">Pilih PYD, kemudian pilih kategori dan nama penilai. Semua PRS2 wajib diisi; PRS3 diisi jika PYD ada pegawai bawah seliaan. Satu PYD satu rekod setahun; simpan semula akan mengemas kini rekod sedia ada.</p>
      <div class="pk"><b>PYD</b><div><label>Kategori PYD</label><select id="p3PK"><option value="">Semua</option><option>Guru</option><option>Staf</option></select></div><div><label>Nama PYD *</label><select id="p3PYD"></select></div></div>
-     <div class="pk"><b>PPP</b><div><label>Kategori</label><select id="p3K1" class="p3k"></select></div><div><label>Pegawai Penilai Pertama *</label><select id="p3N1"></select></div></div>
-     <div class="pk"><b>PRS2</b><div><label>Kategori</label><select id="p3K2" class="p3k"></select></div><div><label>Pegawai Rakan Sekerja *</label><select id="p3N2"></select></div></div>
-     <div class="pk"><b>PRS3</b><div><label>Kategori</label><select id="p3K3" class="p3k"></select></div><div><label>Pegawai Bawah Seliaan (pilihan)</label><select id="p3N3"></select></div></div>
+     <div id="p3Pen"></div>
      <div class="bar" style="margin-top:14px"><button class="btn" style="margin:0" id="p3Save">Simpan rekod</button><button class="b2" id="p3Clr">Kosongkan</button><button class="b2" id="p3Prn">Cetak / Simpan PDF</button><button class="b2" id="p3Xls">Muat turun Excel</button></div><div class="msg" id="p3Msg"></div></div>
     <div class="card"><div class="bar"><div><h2 style="margin:0">Rekod penilaian</h2></div><div style="flex:2;min-width:200px"><label>Carian</label><input id="p3q" placeholder="Nama PYD atau penilai, no. KP..."></div></div>
      <div class="wrap"><table><thead><tr><th>Bil</th><th>PYD</th><th>PPP</th><th>PRS2</th><th>PRS3</th><th>Tarikh</th><th></th></tr></thead><tbody id="p3B"></tbody></table></div></div>
@@ -240,6 +238,6 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 
 <div id="pv" class="hide"><div class="tb"><button class="hbtn" id="pvP">Cetak / Simpan PDF</button><button class="b2" id="pvX">Tutup</button></div><div id="pvB"></div></div>
 <div class="toast hide" id="toast"></div>
-<script src="app.js?v=20261210e"></script>
+<script src="app.js?v=20261210f"></script>
 </body>
 </html>
