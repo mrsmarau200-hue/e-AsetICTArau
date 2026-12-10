@@ -1,4 +1,4 @@
-# e-Aset ICT MRSM Arau
+# Portal Unit ICT MRSM Arau (dahulu e-Aset ICT)
 
 Sistem inventori dan senggaraan aset ICT Unit ICT MRSM Arau. Ia dibina atas GitHub Pages, Google Sheet dan Google Apps Script, sama seperti e-Kenderaan.
 

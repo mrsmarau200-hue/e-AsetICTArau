@@ -625,7 +625,7 @@ $("uSave").onclick = async function () {
 function paper(title, sub, body, sign) {
   return '<div class="paper"><div class="kp"><img src="logo.png" alt=""><div><b>MAKTAB RENDAH SAINS MARA ARAU</b>Unit Teknologi Maklumat</div></div><div class="tt">' + esc(title) + '</div><div class="sub">' + esc(sub || "") + "</div>" + body +
     (sign === false ? "" : '<div class="sg"><div><span></span>Disediakan oleh:<br>Nama:<br>Jawatan:<br>Tarikh:</div><div><span></span>Disahkan oleh:<br>Nama:<br>Jawatan:<br>Tarikh:</div></div>') +
-    '<div class="ft">Dijana oleh e-Aset ICT MRSM Arau pada ' + fd(today()) + "</div></div>";
+    '<div class="ft">Dijana oleh Portal Unit ICT MRSM Arau pada ' + fd(today()) + "</div></div>";
 }
 function tbl(head, rows) { return "<table><thead><tr>" + head.map(function (h) { return "<th>" + esc(h) + "</th>"; }).join("") + "</tr></thead><tbody>" + rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + (c && c.h ? c.h : esc(c)) + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table>"; }
 function preview(html) { $("pvB").innerHTML = html; $("pv").classList.remove("hide"); $("pv").scrollTop = 0; }
