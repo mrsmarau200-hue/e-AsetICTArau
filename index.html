@@ -37,6 +37,9 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 .tag{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
 .t-ok{background:var(--grnbg);color:var(--grn)}.t-bad{background:var(--redbg);color:var(--red)}.t-amb{background:var(--ambbg);color:var(--amb)}.t-mut{background:var(--bd);color:var(--mut)}
 .hide{display:none!important}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.tabs button{padding:9px 16px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);font:inherit;font-weight:600;cursor:pointer}.tabs button.on{background:var(--ac);color:var(--act);border-color:var(--ac)}
+.pk{display:grid;grid-template-columns:110px 1fr 2fr;gap:8px;align-items:end;margin-top:6px}.pk b{padding-bottom:9px;font-size:14px}.st.ck{cursor:pointer}
+@media(max-width:700px){.pk{grid-template-columns:1fr}}
 .dash{display:grid;grid-template-columns:220px minmax(0,1fr);gap:16px;align-items:start}
 .side{position:sticky;top:8px;background:linear-gradient(180deg,#14573b,#0d3b28);color:#e9f5ee;border-radius:18px;padding:16px 12px;display:flex;flex-direction:column;gap:14px;min-height:480px}
 .brand{display:flex;gap:10px;align-items:center;padding:0 6px}.brand b{display:block}.brand small{opacity:.7;font-size:12px}
@@ -87,7 +90,7 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 <section id="vPw" class="hide"><div class="card lpw"><h2>Tukar Kata Laluan</h2><p class="small">Sila tetapkan kata laluan baharu sebelum meneruskan. Sekurang-kurangnya 10 aksara, ada huruf besar, huruf kecil dan nombor.</p><label>Kata laluan baharu</label><input id="np1" type="password" autocomplete="new-password"><label>Ulang kata laluan baharu</label><input id="np2" type="password" autocomplete="new-password"><button class="btn w" id="npok">Simpan &amp; Masuk</button><div class="msg" id="nperr"></div></div></section>
 <section id="vApp" class="hide"><div class="dash">
  <aside class="side"><div class="brand"><img src="logo.png" alt="MRSM" class="slogo"><div><b>MRSM Arau</b><small>Unit ICT</small></div></div>
-  <nav class="sl" id="nav"><a data-v="dash">&#128202; Papan Pemuka</a><a data-v="aset">&#128187; Senarai Aset</a><a data-v="pm">&#128295; Senggaraan (PM)</a><a data-v="ip">&#127760; Rangkaian &amp; IP</a><a data-v="lupus">&#128465; Pelupusan</a><a data-v="lap">&#128424; Laporan</a><a data-v="kl" id="navKl" class="hide">&#128273; Kata Laluan</a><a data-v="usr" id="navUsr" class="hide">&#128100; Pengguna</a></nav>
+  <nav class="sl" id="nav"><a data-v="dash">&#128202; Papan Pemuka</a><a data-v="aset">&#128187; Senarai Aset</a><a data-v="pm">&#128295; Senggaraan (PM)</a><a data-v="ip">&#127760; Rangkaian &amp; IP</a><a data-v="lupus">&#128465; Pelupusan</a><a data-v="lap">&#128424; Laporan</a><a data-v="p3p" id="navP3p" class="hide">&#128203; P3P Nilai Sepunya</a><a data-v="kl" id="navKl" class="hide">&#128273; Kata Laluan</a><a data-v="usr" id="navUsr" class="hide">&#128100; Pengguna</a></nav>
   <div class="sf"><a id="sout">&#128682; Log Keluar</a></div></aside>
  <div style="min-width:0">
   <!-- PAPAN PEMUKA -->
@@ -136,6 +139,33 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
    <div class="card"><h2>Aset belum PM</h2><p class="small">Aset aktif yang belum ada rekod PM pada tahun dipilih.</p><label>Tahun</label><select id="r5Y"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="belum">Cetak</button><button class="b2" data-x="belum">Excel</button></div></div>
    <div class="card"><h2>Senarai pelupusan</h2><label>Tahun lupus</label><select id="r6Y"></select><div class="bar" style="margin-top:12px"><button class="btn" style="margin:0" data-r="lupus">Cetak</button><button class="b2" data-x="lupus">Excel</button></div></div>
   </div></div>
+  <!-- P3P NILAI SEPUNYA -->
+  <div id="v-p3p" class="hide"><h2 class="dt">P3P &middot; Penilaian Nilai Sepunya</h2>
+   <div class="card"><div class="bar" style="margin:0"><div style="flex:none;min-width:130px"><label>Tahun penilaian</label><select id="p3Y"></select></div><button class="b2" id="p3Re">Muat semula</button><span class="small" id="p3Info" style="margin-left:auto">Data P3P disimpan dalam Google Sheet berasingan.</span></div></div>
+   <div class="stats" id="p3Stats"></div>
+   <div class="card hide" id="p3Bl"><div class="hd" style="display:flex;justify-content:space-between"><h2 id="p3BlH" style="margin:0">Belum selesai</h2><button class="x" id="p3BlX">&times;</button></div><div class="wrap"><table><thead><tr><th>Bil</th><th>Nama</th><th>Gred</th><th>Kategori</th><th>Jabatan</th><th></th></tr></thead><tbody id="p3BlB"></tbody></table></div></div>
+   <div class="tabs" id="p3Tabs"><button data-t="rek" class="on">Rekod Penilaian</button><button data-t="stf">Pengurusan Nama Staf / Guru</button></div>
+   <div id="p3T-rek">
+    <div class="card"><h2 id="p3FH">Daftar PYD dan Penilai</h2><p class="small" style="margin-top:0">Pilih PYD, kemudian pilih kategori dan nama penilai. PRS3 adalah pilihan. Satu PYD satu rekod setahun; simpan semula akan mengemas kini rekod sedia ada.</p>
+     <div class="pk"><b>PYD</b><div><label>Kategori PYD</label><select id="p3PK"><option value="">Semua</option><option>Guru</option><option>Staf</option></select></div><div><label>Nama PYD *</label><select id="p3PYD"></select></div></div>
+     <div class="pk"><b>PPP</b><div><label>Kategori</label><select id="p3K1" class="p3k"></select></div><div><label>Pegawai Penilai Pertama *</label><select id="p3N1"></select></div></div>
+     <div class="pk"><b>PRS2</b><div><label>Kategori</label><select id="p3K2" class="p3k"></select></div><div><label>Pegawai Rakan Sekerja *</label><select id="p3N2"></select></div></div>
+     <div class="pk"><b>PRS3</b><div><label>Kategori</label><select id="p3K3" class="p3k"></select></div><div><label>Pegawai Bawah Seliaan (pilihan)</label><select id="p3N3"></select></div></div>
+     <div class="bar" style="margin-top:14px"><button class="btn" style="margin:0" id="p3Save">Simpan rekod</button><button class="b2" id="p3Clr">Kosongkan</button><button class="b2" id="p3Prn">Cetak / Simpan PDF</button><button class="b2" id="p3Xls">Muat turun Excel</button></div><div class="msg" id="p3Msg"></div></div>
+    <div class="card"><div class="bar"><div><h2 style="margin:0">Rekod penilaian</h2></div><div style="flex:2;min-width:200px"><label>Carian</label><input id="p3q" placeholder="Nama PYD atau penilai, no. KP..."></div></div>
+     <div class="wrap"><table><thead><tr><th>Bil</th><th>PYD</th><th>PPP</th><th>PRS2</th><th>PRS3</th><th>Tarikh</th><th></th></tr></thead><tbody id="p3B"></tbody></table></div></div>
+    <div class="card"><h2>Statistik lantikan penilai</h2><p class="small" style="margin-top:0">Bilangan kali seseorang dilantik sebagai PPP, PRS2 atau PRS3 bagi tahun dipilih. Amaran bila jumlah mencapai 5.</p>
+     <div class="wrap"><table><thead><tr><th>Nama</th><th>PPP</th><th>PRS2</th><th>PRS3</th><th>Jumlah</th><th></th></tr></thead><tbody id="p3SB"></tbody></table></div></div>
+   </div>
+   <div id="p3T-stf" class="hide">
+    <div class="card"><h2 id="p3SH">Tambah staf / guru</h2>
+     <div class="row"><div><label>Nama penuh *</label><input id="p3sNama"></div><div><label>No. KP</label><input id="p3sKp" inputmode="numeric" placeholder="cth: 800101025123"></div></div>
+     <div class="row3"><div><label>Gred</label><input id="p3sGred" placeholder="cth: DG44"></div><div><label>Kategori *</label><select id="p3sKat"><option>Guru</option><option>Staf</option></select></div><div><label>Peranan</label><select id="p3sPer"><option value="">Tiada</option><option>Pengurusan Tertinggi</option><option>Ketua Jabatan</option></select></div><div><label>Status</label><select id="p3sSt"><option>Aktif</option><option>Tidak Aktif</option></select></div></div>
+     <div class="row"><div><label>Jawatan</label><input id="p3sJw"></div><div><label>Jabatan</label><input id="p3sJb"></div></div>
+     <div class="bar" style="margin-top:14px"><button class="btn" style="margin:0" id="p3sSave">Simpan</button><button class="b2 hide" id="p3sCan">Batal</button></div><div class="msg" id="p3sMsg"></div></div>
+    <div class="card"><div class="bar"><div style="flex:2;min-width:200px"><label>Carian</label><input id="p3sq" placeholder="Nama, gred, jabatan, no. KP..."></div><div><label>Kategori</label><select id="p3sK"><option value="">Semua</option><option>Guru</option><option>Staf</option></select></div><div><label>Status</label><select id="p3sS"><option value="">Semua</option><option>Aktif</option><option>Tidak Aktif</option></select></div></div>
+     <div class="wrap"><table><thead><tr><th>Nama</th><th>No. KP</th><th>Gred</th><th>Kategori</th><th>Peranan</th><th>Jabatan</th><th>Status</th><th></th></tr></thead><tbody id="p3sB"></tbody></table></div><div class="small" id="p3sCnt" style="margin-top:6px"></div></div>
+   </div></div>
   <!-- KATA LALUAN -->
   <div id="v-kl" class="hide"><h2 class="dt">Kata Laluan Peranti &amp; Sistem</h2>
    <div class="card" id="klLock"><h2 id="klLockT">Buka peti kata laluan</h2>
@@ -202,6 +232,6 @@ tbody tr.ck{cursor:pointer}tbody tr.ck:hover{background:var(--grnbg)}
 
 <div id="pv" class="hide"><div class="tb"><button class="hbtn" id="pvP">Cetak / Simpan PDF</button><button class="b2" id="pvX">Tutup</button></div><div id="pvB"></div></div>
 <div class="toast hide" id="toast"></div>
-<script src="app.js?v=20261210c"></script>
+<script src="app.js?v=20261210d"></script>
 </body>
 </html>

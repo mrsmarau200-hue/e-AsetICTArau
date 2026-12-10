@@ -10,6 +10,12 @@ var TZ = 'Asia/Kuala_Lumpur';
 // Rekod staf dikongsi dengan e-Jawatankuasa (tab STAF). Tukar ID ini jika senarai staf dipindah.
 var STAF_SHEET_ID = '1plzCK_iEmpx2fkB3pvUwAQrXcTFAjqOj2jRLivRdt24';
 var STAF_TAB = 'STAF';
+// P3P / Nilai Sepunya: data dalam Google Sheet berasingan (bukan DB aset).
+var P3P_SHEET_ID = '1OoykvucMbX3fXKSl5GTyAcSgbAnB9l2SF565VAjKQOA';
+var P3P_COLS = {
+  STAF: ['ID','NAMA','NO_KP','GRED','KATEGORI','PERANAN','JAWATAN','JABATAN','NO_GAJI','STATUS','DIKEMASKINI'],
+  PENILAIAN: ['ID','TAHUN','PYD','PPP','PPP_KAT','PRS2','PRS2_KAT','PRS3','PRS3_KAT','TARIKH','OLEH']
+};
 
 var COLS = {
   ASET: ['ID','NO_HARTA','NO_SIRI','JENIS','JENAMA_MODEL','MODEL_MONITOR','NO_SIRI_MONITOR','LOKASI','PENGGUNA','PEROLEHAN',
@@ -156,6 +162,10 @@ function route_(q) {
     case 'vaultHint': return admin_(u) || (PropertiesService.getScriptProperties().setProperty('vHint', str_(q.hint).slice(0, 200)), {ok:true});
     case 'vaultClearImport': return admin_(u) || locked_(function () { return vaultClearImport_(u); });
     case 'vaultCommit': return admin_(u) || locked_(function () { return vaultCommit_(u, q); });
+    case 'p3p': return admin_(u) || p3p_(u);
+    case 'p3pSave': return admin_(u) || locked_(function () { return p3pSave_(u, q.data || {}); });
+    case 'p3pDel': return admin_(u) || locked_(function () { return p3pDel_(u, q); });
+    case 'p3pStaf': return admin_(u) || locked_(function () { return p3pStaf_(u, q.data || {}); });
     case 'logout': CacheService.getScriptCache().remove('t_' + q.token); return {ok:true};
   }
   return {ok:false, error:'bad'};
@@ -500,4 +510,78 @@ function vaultCommit_(u, q) {
   var p = PropertiesService.getScriptProperties(); p.setProperty('vSalt', q.salt); p.setProperty('vCheck', q.check);
   if ('hint' in q) p.setProperty('vHint', str_(q.hint).slice(0, 200));
   log_(u.id, 'tukar kata laluan induk', '', ''); return {ok:true};
+}
+
+/* ---------- P3P / Nilai Sepunya (DB berasingan) ---------- */
+function p3pSh_(n) {
+  var ss = SpreadsheetApp.openById(P3P_SHEET_ID), sh = ss.getSheetByName(n);
+  if (!sh) { sh = ss.insertSheet(n); sh.getRange(1, 1, 1, P3P_COLS[n].length).setValues([P3P_COLS[n]]).setFontWeight('bold'); sh.setFrozenRows(1); }
+  return sh;
+}
+function p3pSeed_(st) {
+  // Isi senarai awal daripada tab STAF e-Jawatankuasa (sekali sahaja, bila tab STAF P3P kosong).
+  var src = SpreadsheetApp.openById(STAF_SHEET_ID).getSheetByName(STAF_TAB);
+  if (!src) return;
+  var now = new Date(), rows = read_(src).filter(function (r) {
+    return r.NAMA && String(r.KATEGORI).toUpperCase() !== 'PEMEGANG' && /^\d{4,}$/.test(String(r.NO_GAJI).trim());
+  }).map(function (r) {
+    var gred = String(r.GRED || '').trim(), k = String(r.KATEGORI || '').toUpperCase(), jw = String(r.JAWATAN || '').toUpperCase();
+    var kat = (k === 'GURU' || /^DG/i.test(gred)) ? 'Guru' : 'Staf';
+    var per = k === 'PENGURUSAN' ? 'Pengurusan Tertinggi' : (jw.indexOf('KETUA JABATAN') >= 0 ? 'Ketua Jabatan' : '');
+    var st = String(r.STATUS || 'AKTIF').toUpperCase().indexOf('AKTIF') === 0 ? 'Aktif' : 'Tidak Aktif';
+    return [String(r.ID_STAF || ('S' + String(r.NO_GAJI).trim())), String(r.NAMA).trim(), '', gred, kat, per, r.JAWATAN || '', r.JABATAN || '', String(r.NO_GAJI).trim(), st, now];
+  });
+  if (rows.length) {
+    st.getRange(2, 3, rows.length, 1).setNumberFormat('@'); st.getRange(2, 9, rows.length, 1).setNumberFormat('@');
+    st.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+  }
+}
+function p3p_(u) {
+  var st = p3pSh_('STAF');
+  if (st.getLastRow() < 2) p3pSeed_(st);
+  return {ok:true, staf:read_(st).filter(function (r) { return r.ID; }), nilai:read_(p3pSh_('PENILAIAN')).filter(function (r) { return r.ID; })};
+}
+var P3P_KAT = {'Pengurusan Tertinggi':1, 'Ketua Jabatan':1, 'Guru':1, 'Staf':1};
+function p3pSave_(u, d) {
+  var y = Number(d.TAHUN), sh = p3pSh_('PENILAIAN'), st = p3pSh_('STAF'), ids = {};
+  read_(st).forEach(function (r) { ids[r.ID] = r; });
+  if (!(y >= 2020 && y <= 2100)) return {ok:false, error:'Tahun tidak sah'};
+  if (!ids[d.PYD]) return {ok:false, error:'Pilih PYD'};
+  if (!ids[d.PPP]) return {ok:false, error:'Pilih PPP'};
+  if (!ids[d.PRS2]) return {ok:false, error:'Pilih PRS2'};
+  if (d.PRS3 && !ids[d.PRS3]) return {ok:false, error:'PRS3 tidak sah'};
+  var p = [d.PPP, d.PRS2, d.PRS3].filter(String);
+  if (p.indexOf(d.PYD) >= 0) return {ok:false, error:'PYD tidak boleh menilai diri sendiri'};
+  if (p.length !== new Set(p).size) return {ok:false, error:'Penilai tidak boleh berulang'};
+  ['PPP_KAT','PRS2_KAT','PRS3_KAT'].forEach(function (k) { if (!P3P_KAT[d[k]]) d[k] = ''; });
+  var o = {TAHUN:y, PYD:d.PYD, PPP:d.PPP, PPP_KAT:d.PPP_KAT, PRS2:d.PRS2, PRS2_KAT:d.PRS2_KAT, PRS3:d.PRS3 || '', PRS3_KAT:d.PRS3 ? d.PRS3_KAT : '', TARIKH:new Date(), OLEH:u.nama || u.id};
+  var rows = read_(sh), r = 0;
+  for (var i = 0; i < rows.length; i++) if (Number(rows[i].TAHUN) === y && rows[i].PYD === d.PYD) { r = i + 2; o.ID = rows[i].ID; break; }
+  if (r) setObj_(sh, r, o);
+  else { o.ID = 'N' + Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss') + Math.floor(Math.random() * 90 + 10); appendObj_(sh, o); }
+  log_(u.id, 'p3p simpan', o.ID, y + ' ' + d.PYD);
+  return {ok:true, id:o.ID, row:objOut_(header_(sh), header_(sh).map(function (k) { return k in o ? o[k] : ''; }))};
+}
+function p3pDel_(u, q) {
+  var sh = p3pSh_('PENILAIAN'), r = findRow_(sh, 'ID', q.id);
+  if (!r) return {ok:false, error:'Rekod tidak dijumpai'};
+  sh.deleteRow(r); log_(u.id, 'p3p padam', q.id, ''); return {ok:true};
+}
+function p3pStaf_(u, d) {
+  var sh = p3pSh_('STAF'), nama = str_(d.NAMA).toUpperCase(), kp = String(d.NO_KP || '').replace(/[^0-9]/g, '');
+  if (!nama) return {ok:false, error:'Nama wajib diisi'};
+  if (d.KATEGORI !== 'Guru' && d.KATEGORI !== 'Staf') return {ok:false, error:'Kategori tidak sah'};
+  if (kp && kp.length !== 12) return {ok:false, error:'No. KP mesti 12 digit'};
+  if (kp) kp = kp.slice(0, 6) + '-' + kp.slice(6, 8) + '-' + kp.slice(8);
+  var rows = read_(sh);
+  if (kp && rows.some(function (r) { return r.NO_KP === kp && r.ID !== d.ID; })) return {ok:false, error:'No. KP sudah wujud'};
+  var o = {NAMA:nama, NO_KP:kp, GRED:str_(d.GRED).toUpperCase(), KATEGORI:d.KATEGORI, PERANAN:(d.PERANAN === 'Pengurusan Tertinggi' || d.PERANAN === 'Ketua Jabatan') ? d.PERANAN : '',
+    JAWATAN:str_(d.JAWATAN), JABATAN:str_(d.JABATAN), STATUS:d.STATUS === 'Tidak Aktif' ? 'Tidak Aktif' : 'Aktif', DIKEMASKINI:new Date()};
+  var r = d.ID ? findRow_(sh, 'ID', d.ID) : 0;
+  if (d.ID && !r) return {ok:false, error:'Rekod tidak dijumpai'};
+  sh.getRange(2, 3, Math.max(1, sh.getMaxRows() - 1), 1).setNumberFormat('@');
+  if (r) { o.ID = d.ID; setObj_(sh, r, o); }
+  else { var n = 0; rows.forEach(function (x) { var m = /^X(\d+)$/.exec(x.ID); if (m) n = Math.max(n, +m[1]); }); o.ID = 'X' + ('00' + (n + 1)).slice(-3); appendObj_(sh, o); }
+  log_(u.id, 'p3p staf', o.ID, nama);
+  return {ok:true, id:o.ID};
 }
